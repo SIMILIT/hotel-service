@@ -4,3 +4,9 @@ node_modules/
 *.sql
 !legacy-db/*.sql
 __pycache__/
+
+# Python Virtual Environments
+venv/
+.venv/
+__pycache__/
+*.pyc
