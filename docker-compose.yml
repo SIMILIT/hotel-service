@@ -1,0 +1,74 @@
+version: "3.8"
+
+services:
+  # ==========================================
+  # BASES DE DONNÉES
+  # ==========================================
+  auth-db:
+    image: mysql:8.0
+    container_name: auth-db
+    environment:
+      MYSQL_DATABASE: auth_db
+      MYSQL_ROOT_PASSWORD: rootpassword
+    ports:
+      - "3307:3306" # Port 3307 sur votre PC pour éviter les conflits avec XAMPP
+    volumes:
+      - ./services/auth-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - auth_data:/var/lib/mysql
+    networks:
+      - hotel-network
+
+  core-db:
+    image: mysql:8.0
+    container_name: core-db
+    environment:
+      MYSQL_DATABASE: core_db
+      MYSQL_ROOT_PASSWORD: rootpassword
+    ports:
+      - "3308:3306"
+    volumes:
+      - ./services/core-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - core_data:/var/lib/mysql
+    networks:
+      - hotel-network
+
+  billing-db:
+    image: mysql:8.0
+    container_name: billing-db
+    environment:
+      MYSQL_DATABASE: billing_db
+      MYSQL_ROOT_PASSWORD: rootpassword
+    ports:
+      - "3309:3306"
+    volumes:
+      - ./services/billing-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - billing_data:/var/lib/mysql
+    networks:
+      - hotel-network
+
+  # ==========================================
+  # MESSAGERIE (RabbitMQ)
+  # ==========================================
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672" # Port pour le code (communication)
+      - "15672:15672" # Port pour l'interface web (http://localhost:15672)
+    networks:
+      - hotel-network
+
+# ==========================================
+# VOLUMES ET RÉSEAUX
+# ==========================================
+volumes:
+  auth_data:
+  core_data:
+  billing_data:
+
+networks:
+  hotel-network:
+    driver: bridge
