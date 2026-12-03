@@ -8,5 +8,5 @@ return [
     'allowed_headers' => ['*'],
     'exposed_headers' => [],
     'max_age' => 0,
-    'supports_credentials' => true, // Obligatoire si withCredentials: true
+    'supports_credentials' => false, // Obligatoire si withCredentials: true
 ];

@@ -48,14 +48,14 @@ const ClientManagement = () => {
   });
 
   useEffect(() => {
-    fetch("http://localhost/my-react-app/backend/models/client.php")
+    fetch("http://127.0.0.1:8001/api/clients")
       .then((response) => response.json())
       .then((data) => {
         setClients(data);
         setStats(calculateStats(data));
       })
       .catch((error) =>
-        console.error("Erreur lors du chargement des clients", error)
+        console.error("Erreur lors du chargement des clients", error),
       );
   }, []);
 
@@ -65,7 +65,7 @@ const ClientManagement = () => {
       premium: clientsData.filter((client) => client.pointsFidelite > 1000)
         .length,
       regular: clientsData.filter(
-        (client) => client.pointsFidelite <= 1000 && client.pointsFidelite > 0
+        (client) => client.pointsFidelite <= 1000 && client.pointsFidelite > 0,
       ).length,
       new: clientsData.filter((client) => client.pointsFidelite === 0).length,
     };
@@ -81,7 +81,7 @@ const ClientManagement = () => {
       "idClient,Nom,Prénom,Email,Téléphone,Identité,DateEnregistrement,PointsFidelite,nbSejours\n";
     const csvRows = clients.map(
       (client) =>
-        `${client.idClient},${client.nom},${client.prenom},${client.email},${client.telephone},${client.identite},${client.dateEnregistrement},${client.pointsFidelite},${client.nbSejours}`
+        `${client.idClient},${client.nom},${client.prenom},${client.email},${client.telephone},${client.identite},${client.dateEnregistrement},${client.pointsFidelite},${client.nbSejours}`,
     );
 
     const csvContent =
@@ -131,14 +131,11 @@ const ClientManagement = () => {
       });
 
       try {
-        const response = await fetch(
-          "http://localhost/my-react-app/backend/models/client.php",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(newClients),
-          }
-        );
+        const response = await fetch("http://127.0.0.1:8001/api/clients", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newClients),
+        });
 
         const result = await response.json();
         if (result.success) {
@@ -170,19 +167,27 @@ const ClientManagement = () => {
     e.preventDefault();
 
     try {
-      const response = await fetch(
-        "http://localhost/my-react-app/backend/models/client.php",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(form),
-        }
-      );
+      // On prépare les données (on retire les champs gérés par le système)
+      const { pointsFidelite, nbSejours, dateEnregistrement, ...dataToSend } =
+        form;
+
+      // Si identite est vide, on l'envoie en null
+      if (dataToSend.identite === "") dataToSend.identite = null;
+
+      const response = await fetch("http://127.0.0.1:8001/api/clients", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json", // 👈 C'EST LA LIGNE CRUCIALE QUI MANQUAIT
+        },
+        body: JSON.stringify(dataToSend),
+      });
 
       const result = await response.json();
 
-      if (result.success) {
-        const newClient = { ...form, idClient: result.id };
+      if (response.ok) {
+        // Laravel renvoie le client créé dans result.client
+        const newClient = result.client;
         const updatedClients = [...clients, newClient];
         setClients(updatedClients);
         setStats(calculateStats(updatedClients));
@@ -202,10 +207,18 @@ const ClientManagement = () => {
         setShowForm(false);
         alert("Client ajouté avec succès");
       } else {
-        alert("Échec de l'ajout : " + result.error);
+        // Gestion des erreurs de validation (ex: email déjà pris)
+        if (result.errors) {
+          const messages = Object.entries(result.errors)
+            .map(([field, msgs]) => `• ${field} : ${msgs.join(", ")}`)
+            .join("\n");
+          alert("Erreur de validation :\n\n" + messages);
+        } else {
+          alert("Échec de l'ajout : " + (result.message || "Erreur inconnue"));
+        }
       }
     } catch (error) {
-      console.error("Erreur lors de l'ajout :", error);
+      console.error("Erreur réseau :", error);
       alert("Une erreur s'est produite lors de l'ajout");
     }
   };
@@ -219,20 +232,31 @@ const ClientManagement = () => {
     }
 
     try {
+      // On prépare les données à envoyer (on retire les champs gérés par le système)
+      const { pointsFidelite, nbSejours, dateEnregistrement, ...dataToSend } =
+        form;
+
+      // Si identite est vide, on l'envoie en null pour éviter l'erreur de validation Laravel
+      if (dataToSend.identite === "") dataToSend.identite = null;
+
       const response = await fetch(
-        `http://localhost/my-react-app/backend/models/client.php/${form.idClient}`,
+        `http://127.0.0.1:8001/api/clients/${form.idClient}`,
         {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(form),
-        }
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json", // Important pour que Laravel renvoie du JSON même en cas d'erreur
+          },
+          body: JSON.stringify(dataToSend),
+        },
       );
 
       const result = await response.json();
 
-      if (result.success) {
+      // ✅ LA CORRECTION EST ICI : On utilise response.ok au lieu de result.success
+      if (response.ok) {
         const updatedClients = clients.map((client) =>
-          client.idClient === form.idClient ? form : client
+          client.idClient === form.idClient ? result.client : client,
         );
         setClients(updatedClients);
         setStats(calculateStats(updatedClients));
@@ -244,7 +268,6 @@ const ClientManagement = () => {
           email: "",
           telephone: "",
           identite: "",
-          dateEnregistrement: "",
           preferences: "",
           pointsFidelite: 0,
           nbSejours: 0,
@@ -254,10 +277,23 @@ const ClientManagement = () => {
         setShowForm(false);
         alert("Client modifié avec succès");
       } else {
-        alert("Échec de la modification : " + result.error);
+        // ❌ Gestion des erreurs de validation Laravel (422)
+        console.error("Erreur serveur :", result);
+
+        if (result.errors) {
+          const messages = Object.entries(result.errors)
+            .map(([field, msgs]) => `• ${field} : ${msgs.join(", ")}`)
+            .join("\n");
+          alert("Erreur de validation :\n\n" + messages);
+        } else {
+          alert(
+            "Échec de la modification : " +
+              (result.message || "Erreur inconnue"),
+          );
+        }
       }
     } catch (error) {
-      console.error("Erreur lors de la modification :", error);
+      console.error("Erreur réseau :", error);
       alert("Une erreur s'est produite lors de la modification");
     }
   };
@@ -270,32 +306,44 @@ const ClientManagement = () => {
 
   const handleDelete = async (idClient) => {
     const confirmDelete = window.confirm(
-      "Voulez-vous vraiment supprimer ce client ?"
+      "Voulez-vous vraiment supprimer ce client ?",
     );
     if (!confirmDelete) return;
 
     try {
+      // ⚠️ CORRECTION 1 : L'ID va dans l'URL (pas de ?idClient=)
       const response = await fetch(
-        `http://localhost/my-react-app/backend/models/client.php?idClient=${idClient}`,
+        `http://127.0.0.1:8001/api/clients/${idClient}`,
         {
           method: "DELETE",
-        }
+          headers: {
+            // ⚠️ CORRECTION 2 : Obligatoire pour que Laravel renvoie du JSON même en cas d'erreur
+            Accept: "application/json",
+          },
+        },
       );
 
-      const result = await response.json();
-
-      if (result.success) {
+      // ✅ CORRECTION 3 : On utilise response.ok au lieu de result.success
+      if (response.ok) {
         const updatedClients = clients.filter(
-          (client) => client.idClient !== idClient
+          (client) => client.idClient !== idClient,
         );
         setClients(updatedClients);
         setStats(calculateStats(updatedClients));
         alert("Client supprimé avec succès");
       } else {
-        alert("Échec de la suppression : " + result.error);
+        // Gestion propre des erreurs (ex: contrainte d'intégrité si le client a des réservations)
+        let errorMessage = "Erreur de suppression";
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.message || errorMessage;
+        } catch (e) {
+          errorMessage = `Erreur ${response.status} : ${response.statusText}`;
+        }
+        alert("Échec de la suppression : " + errorMessage);
       }
     } catch (error) {
-      console.error("Erreur lors de la suppression :", error);
+      console.error("Erreur réseau lors de la suppression :", error);
       alert("Une erreur s'est produite lors de la suppression");
     }
   };
@@ -303,7 +351,7 @@ const ClientManagement = () => {
   const fetchReservations = async (idClient) => {
     try {
       const response = await fetch(
-        `http://localhost/my-react-app/backend/models/client.php?idClient=${idClient}`
+        `http://localhost/my-react-app/backend/models/client.php?idClient=${idClient}`,
       );
       const data = await response.json();
       setReservations(data);
@@ -321,7 +369,7 @@ const ClientManagement = () => {
       (client.email &&
         client.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (client.identite &&
-        client.identite.toLowerCase().includes(searchTerm.toLowerCase()))
+        client.identite.toLowerCase().includes(searchTerm.toLowerCase())),
   );
 
   const StatCard = ({ title, value, icon: Icon, color = "blue" }) => (
