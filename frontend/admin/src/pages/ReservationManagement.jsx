@@ -68,72 +68,48 @@ const ReservationManagement = () => {
     }
   }, [clients, chambres]);
 
-  const fetchServicesForReservation = async (idReservation) => {
-    try {
-      const response = await fetch(
-        `http://localhost/my-react-app/backend/models/service.php?idReservation=${idReservation}`
-      );
-      if (!response.ok) throw new Error("Échec du chargement des services");
-
-      const data = await response.json();
-      const services = data.map((service) => ({
-        idServiceReservation: service.idServiceReservation,
-        idService: service.idService,
-        nomService: service.nomService,
-        tarif: service.tarif,
-        quantite: service.quantite,
-      }));
-
-      return services;
-    } catch (error) {
-      console.error("Erreur lors du chargement des services :", error);
-      return [];
-    }
-  };
-
   const fetchReservations = async () => {
     try {
       const response = await fetch(
-        "http://localhost/my-react-app/backend/models/reservation.php"
+        "http://127.0.0.1:8002/api/admin/reservations",
+        {
+          headers: { Accept: "application/json" },
+        },
       );
       if (!response.ok) throw new Error("Failed to fetch reservations");
 
       const data = await response.json();
 
-      const reservationsWithDetails = await Promise.all(
-        data.map(async (reservation) => {
-          const client = clients.find(
-            (c) => c.idClient === reservation.idClient
-          );
-          const chambre = chambres.find(
-            (ch) =>
-              Number(ch.numeroChambre) === Number(reservation.numeroChambre)
-          );
-          const services = await fetchServicesForReservation(
-            reservation.idReservation
-          );
+      const reservationsWithDetails = data.map((reservation) => {
+        const client = clients.find((c) => c.idClient === reservation.idClient);
 
-          return {
-            ...reservation,
-            client,
-            chambre,
-            services,
-          };
-        })
-      );
+        // Formatage des services
+        const formattedServices = (reservation.services || []).map((s) => ({
+          idServiceReservation: s.idServiceReservation,
+          idService: s.idService,
+          nomService: s.service?.nomService,
+          tarif: s.service?.tarif,
+          quantite: s.quantite,
+        }));
+
+        return {
+          ...reservation,
+          client,
+          chambre: reservation.chambre,
+          services: formattedServices,
+        };
+      });
 
       setReservations(reservationsWithDetails);
     } catch (error) {
       console.error("Error fetching reservations:", error);
-      alert("Failed to fetch reservations. Please try again later.");
+      alert("Failed to fetch reservations.");
     }
   };
 
   const fetchChambres = async () => {
     try {
-      const response = await fetch(
-        "http://localhost/my-react-app/backend/models/chambres.php"
-      );
+      const response = await fetch("http://127.0.0.1:8002/api/chambres");
       if (!response.ok) throw new Error("Failed to fetch rooms");
       const data = await response.json();
       setChambres(data);
@@ -145,9 +121,7 @@ const ReservationManagement = () => {
 
   const fetchClients = async () => {
     try {
-      const response = await fetch(
-        "http://localhost/my-react-app/backend/models/client.php"
-      );
+      const response = await fetch("http://127.0.0.1:8001/api/clients");
       if (!response.ok) throw new Error("Failed to fetch clients");
       const data = await response.json();
       setClients(data);
@@ -159,9 +133,7 @@ const ReservationManagement = () => {
 
   const fetchServices = async () => {
     try {
-      const response = await fetch(
-        "http://localhost/my-react-app/backend/models/service.php"
-      );
+      const response = await fetch("http://127.0.0.1:8002/api/services");
       if (!response.ok) throw new Error("Échec du chargement des services");
       const data = await response.json();
       setServices(data);
@@ -178,7 +150,7 @@ const ReservationManagement = () => {
   const filterChambresDisponibles = async () => {
     if (!form.dateDebut || !form.dateFin) {
       alert(
-        "Veuillez sélectionner des dates avant de vérifier la disponibilité."
+        "Veuillez sélectionner des dates avant de vérifier la disponibilité.",
       );
       return;
     }
@@ -190,7 +162,7 @@ const ReservationManagement = () => {
 
     try {
       const response = await fetch(
-        `http://localhost/my-react-app/backend/models/reservation.php?dateDebut=${form.dateDebut}&dateFin=${form.dateFin}`
+        `http://127.0.0.1:8002/api/public/available-rooms?dateDebut=${form.dateDebut}&dateFin=${form.dateFin}`,
       );
       if (!response.ok) throw new Error("Failed to fetch available rooms");
       const data = await response.json();
@@ -229,24 +201,28 @@ const ReservationManagement = () => {
 
   const handleAddClient = async () => {
     try {
-      const response = await fetch(
-        "http://localhost/my-react-app/backend/models/client.php",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(newClient),
-        }
-      );
+      const response = await fetch("http://127.0.0.1:8001/api/clients", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json", // <-- AJOUTER
+        },
+        body: JSON.stringify(newClient),
+      });
 
       const result = await response.json();
 
-      if (result.success) {
+      if (response.ok) {
+        // <-- REMPLACER result.success par response.ok
         await fetchClients();
         setForm({ ...form, client: `${newClient.nom} ${newClient.prenom}` });
         setNewClient({ nom: "", prenom: "", email: "", telephone: "" });
         setIsClientModalOpen(false);
       } else {
-        alert("Erreur lors de l'ajout du client : " + result.error);
+        alert(
+          "Erreur lors de l'ajout du client : " +
+            (result.message || result.error),
+        );
       }
     } catch (error) {
       console.error("Erreur lors de l'ajout du client :", error);
@@ -263,10 +239,10 @@ const ReservationManagement = () => {
     }
 
     const selectedClient = clients.find(
-      (c) => `${c.nom} ${c.prenom}` === form.client
+      (c) => `${c.nom} ${c.prenom}` === form.client,
     );
     const selectedChambre = chambres.find(
-      (ch) => ch.numeroChambre === form.chambre
+      (ch) => ch.numeroChambre === form.chambre,
     );
 
     if (!selectedClient || !selectedChambre) {
@@ -284,12 +260,12 @@ const ReservationManagement = () => {
 
     try {
       const response = await fetch(
-        "http://localhost/my-react-app/backend/models/reservation.php",
+        "http://127.0.0.1:8002/api/admin/reservations",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(reservationToAdd),
-        }
+        },
       );
 
       const result = await response.json();
@@ -316,10 +292,11 @@ const ReservationManagement = () => {
 
     try {
       const response = await fetch(
-        `http://localhost/my-react-app/backend/models/reservation.php?idReservation=${reservationId}`,
+        `http://127.0.0.1:8002/api/admin/reservations/${reservationId}`,
         {
           method: "DELETE",
-        }
+          headers: { Accept: "application/json" }, // <-- AJOUTER
+        },
       );
 
       if (response.ok) {
@@ -344,10 +321,10 @@ const ReservationManagement = () => {
     }
 
     const selectedClient = clients.find(
-      (c) => `${c.nom} ${c.prenom}` === form.client
+      (c) => `${c.nom} ${c.prenom}` === form.client,
     );
     const selectedChambre = chambres.find(
-      (ch) => ch.numeroChambre === form.chambre
+      (ch) => ch.numeroChambre === form.chambre,
     );
 
     if (!selectedClient || !selectedChambre) {
@@ -366,12 +343,15 @@ const ReservationManagement = () => {
 
     try {
       const response = await fetch(
-        "http://localhost/my-react-app/backend/models/reservation.php",
+        `http://127.0.0.1:8002/api/admin/reservations/${editingReservation.idReservation}`,
         {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json", // <-- AJOUTER
+          },
           body: JSON.stringify(updatedReservation),
-        }
+        },
       );
       const result = await response.json();
       if (response.ok) {
@@ -386,7 +366,7 @@ const ReservationManagement = () => {
     } catch (error) {
       console.error("Erreur :", error);
       alert(
-        "Une erreur s'est produite lors de la mise à jour de la réservation."
+        "Une erreur s'est produite lors de la mise à jour de la réservation.",
       );
     }
   };
@@ -394,12 +374,15 @@ const ReservationManagement = () => {
   const updateReservationStatus = async (idReservation, newStatus) => {
     try {
       const response = await fetch(
-        "http://localhost/my-react-app/backend/models/reservation.php",
+        `http://127.0.0.1:8002/api/admin/reservations/${idReservation}/status`,
         {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idReservation, etatReservation: newStatus }),
-        }
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json", // <-- AJOUTER
+          },
+          body: JSON.stringify({ etatReservation: newStatus }), // Inutile d'envoyer idReservation dans le body
+        },
       );
 
       const result = await response.json();
@@ -422,12 +405,15 @@ const ReservationManagement = () => {
 
     try {
       const response = await fetch(
-        "http://localhost/my-react-app/backend/models/reservation.php?affecterService=true",
+        `http://127.0.0.1:8002/api/admin/reservations/${idReservation}/services`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idReservation, idService, quantite }),
-        }
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json", // <-- AJOUTER
+          },
+          body: JSON.stringify({ idService, quantite }),
+        },
       );
 
       if (!response.ok) {
@@ -435,12 +421,12 @@ const ReservationManagement = () => {
       }
 
       const result = await response.json();
-      if (result.success) {
+      if (response.ok) {
+        // <-- REMPLACER result.success
         fetchReservations();
       } else {
-        alert(
-          "Erreur : " + (result.error || "Une erreur inconnue s'est produite")
-        );
+        const result = await response.json();
+        alert("Erreur : " + (result.error || result.message));
       }
     } catch (error) {
       console.error("Erreur :", error);
@@ -451,7 +437,7 @@ const ReservationManagement = () => {
   const desaffecterService = async (
     idReservation,
     idService,
-    idServiceReservation
+    idServiceReservation,
   ) => {
     if (!idReservation || !idService || !idServiceReservation) {
       alert("Impossible de supprimer ce service.");
@@ -460,16 +446,12 @@ const ReservationManagement = () => {
 
     try {
       const response = await fetch(
-        "http://localhost/my-react-app/backend/models/reservation.php?desaffecterService=true",
+        `http://127.0.0.1:8002/api/admin/reservations/${idReservation}/services/${idServiceReservation}`,
         {
           method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            idReservation,
-            idService,
-            idServiceReservation,
-          }),
-        }
+          headers: { Accept: "application/json" }, // <-- AJOUTER
+          // Retirer le body, inutile pour un DELETE
+        },
       );
 
       if (!response.ok) {
@@ -477,12 +459,12 @@ const ReservationManagement = () => {
       }
 
       const result = await response.json();
-      if (result.success) {
+      if (response.ok) {
+        // <-- REMPLACER result.success
         fetchReservations();
       } else {
-        alert(
-          "Erreur : " + (result.error || "Une erreur inconnue s'est produite")
-        );
+        const result = await response.json();
+        alert("Erreur : " + (result.error || result.message));
       }
     } catch (error) {
       console.error("Erreur :", error);
@@ -493,7 +475,7 @@ const ReservationManagement = () => {
   const handleGenerateInvoice = async (
     idReservation,
     idClient,
-    montantTotal
+    montantTotal,
   ) => {
     try {
       const response = await fetch(
@@ -508,7 +490,7 @@ const ReservationManagement = () => {
             idClient,
             montant_total: montantTotal,
           }),
-        }
+        },
       );
 
       const result = await response.json();
@@ -541,7 +523,7 @@ const ReservationManagement = () => {
     const timeDiff = dateFin.getTime() - dateDebut.getTime();
     const nombreJours = Math.max(
       Math.ceil(timeDiff / (1000 * 60 * 60 * 24)),
-      1
+      1,
     );
 
     total += reservation.chambre.tarif * nombreJours;
@@ -558,47 +540,51 @@ const ReservationManagement = () => {
   const handleCheckIn = async (idReservation) => {
     try {
       const response = await fetch(
-        `http://localhost/my-react-app/backend/models/reservation.php?checkin=true&idReservation=${idReservation}`,
+        `http://127.0.0.1:8002/api/admin/reservations/${idReservation}/checkin`,
         {
           method: "PATCH",
-        }
+          headers: { Accept: "application/json" }, // <-- AJOUTER
+        },
       );
       const data = await response.json();
 
-      if (data.success) {
+      if (response.ok) {
+        // <-- REMPLACER data.success
         fetchReservations();
       } else {
-        alert(data.error);
+        const data = await response.json();
+        alert(data.error || "Erreur lors du check-in");
       }
     } catch (error) {
       console.error("Erreur lors du Check-in:", error);
-      alert("Une erreur s'est produite lors du check-in.");
     }
   };
 
   const handleCheckOut = async (idReservation) => {
     try {
       const response = await fetch(
-        `http://localhost/my-react-app/backend/models/reservation.php?checkout=true&idReservation=${idReservation}`,
+        `http://127.0.0.1:8002/api/admin/reservations/${idReservation}/checkout`,
         {
           method: "PATCH",
-        }
+          headers: { Accept: "application/json" }, // <-- AJOUTER
+        },
       );
       const data = await response.json();
 
-      if (data.success) {
+      if (response.ok) {
+        // <-- REMPLACER data.success
         fetchReservations();
       } else {
-        alert(data.error);
+        const data = await response.json();
+        alert(data.error || "Erreur lors du check-out");
       }
     } catch (error) {
       console.error("Erreur lors du Check-out:", error);
-      alert("Une erreur s'est produite lors du check-out.");
     }
   };
 
   const filteredClients = clients.filter((client) =>
-    client.telephone.includes(searchTerm)
+    client.telephone.includes(searchTerm),
   );
 
   const filteredReservations = reservations.filter((reservation) => {
@@ -612,7 +598,7 @@ const ReservationManagement = () => {
   const indexOfFirstItem = indexOfLastItem - ITEMS_PER_PAGE;
   const currentReservations = filteredReservations.slice(
     indexOfFirstItem,
-    indexOfLastItem
+    indexOfLastItem,
   );
   const totalPages = Math.ceil(filteredReservations.length / ITEMS_PER_PAGE);
 
@@ -793,7 +779,7 @@ const ReservationManagement = () => {
                         affecterService(
                           reservation.idReservation,
                           selectedService,
-                          quantite
+                          quantite,
                         );
                       }}
                       className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all duration-200 text-sm"
@@ -820,7 +806,7 @@ const ReservationManagement = () => {
                             desaffecterService(
                               reservation.idReservation,
                               service.idService,
-                              service.idServiceReservation
+                              service.idServiceReservation,
                             )
                           }
                           className="text-red-500 hover:text-red-700 transition-all duration-200"
@@ -848,7 +834,7 @@ const ReservationManagement = () => {
                     handleGenerateInvoice(
                       reservation.idReservation,
                       reservation.idClient,
-                      montantTotal
+                      montantTotal,
                     );
                   }}
                   className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200"

@@ -22,7 +22,6 @@ const ReservationDetails = () => {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // Récupérer les données de réservation du sessionStorage
     const storedData = sessionStorage.getItem("reservationData");
     if (!storedData) {
       navigate("/reservation");
@@ -31,17 +30,26 @@ const ReservationDetails = () => {
 
     setReservationData(JSON.parse(storedData));
 
-    // Charger les services disponibles
     const fetchServices = async () => {
       try {
-        const response = await fetch(
-          "http://localhost/client_project/backend/services.php"
-        ); // Remplace avec ton URL réelle
-        if (!response.ok) {
+        // Nouvelle URL
+        const response = await fetch("http://127.0.0.1:8002/api/services", {
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok)
           throw new Error("Erreur lors du chargement des services");
-        }
+
         const data = await response.json();
-        setServices(data);
+
+        // Mapping des données (idService -> id, tarif -> price)
+        const mappedServices = data.map((srv) => ({
+          id: srv.idService,
+          name: srv.nomService,
+          description: srv.description || "",
+          price: parseFloat(srv.tarif),
+        }));
+
+        setServices(mappedServices);
       } catch (error) {
         console.error("Erreur lors du chargement des services:", error);
         setError("Impossible de charger les services disponibles.");
@@ -56,14 +64,14 @@ const ReservationDetails = () => {
   const handleServiceChange = (service, quantity) => {
     // Vérifier si le service est déjà sélectionné
     const existingIndex = selectedServices.findIndex(
-      (s) => s.serviceId === service.id
+      (s) => s.serviceId === service.id,
     );
 
     if (existingIndex >= 0) {
       // Mettre à jour la quantité ou supprimer si quantité = 0
       if (quantity <= 0) {
         setSelectedServices(
-          selectedServices.filter((s) => s.serviceId !== service.id)
+          selectedServices.filter((s) => s.serviceId !== service.id),
         );
       } else {
         const updatedServices = [...selectedServices];
@@ -109,29 +117,48 @@ const ReservationDetails = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    // Valider les informations du client
     if (
       !customerInfo.firstName ||
       !customerInfo.lastName ||
       !customerInfo.email ||
-      !customerInfo.phone
+      !customerInfo.phone ||
+      !customerInfo.identite
     ) {
       setError("Veuillez remplir tous les champs obligatoires.");
       return;
     }
 
-    // Préparer les données complètes de réservation
+    // Construction du payload EXACT attendu par PublicReservationController
+    const apiPayload = {
+      numeroChambre: reservationData.room.id, // ou numeroChambre
+      dateDebut: reservationData.checkInDate,
+      dateFin: reservationData.checkOutDate,
+      customerInfo: {
+        identite: customerInfo.identite,
+        nom: customerInfo.lastName,
+        prenom: customerInfo.firstName,
+        email: customerInfo.email,
+        telephone: customerInfo.phone,
+      },
+      services: selectedServices.map((s) => ({
+        idService: s.serviceId,
+        quantite: s.quantity,
+      })),
+    };
+
+    // On stocke ce payload prêt pour l'API dans le sessionStorage
+    sessionStorage.setItem("apiReservationPayload", JSON.stringify(apiPayload));
+
+    // On garde aussi les infos pour l'affichage du récapitulatif (prix, etc.)
     const completeReservationData = {
       ...reservationData,
       selectedServices,
       customerInfo,
       totalPrice: calculateTotal(),
     };
-
-    // Stocker les données dans sessionStorage
     sessionStorage.setItem(
       "completeReservationData",
-      JSON.stringify(completeReservationData)
+      JSON.stringify(completeReservationData),
     );
 
     // Naviguer vers la page de paiement
@@ -184,7 +211,7 @@ const ReservationDetails = () => {
                       {format(
                         parseISO(reservationData.checkInDate),
                         "EEEE d MMMM yyyy",
-                        { locale: fr }
+                        { locale: fr },
                       )}
                     </p>
                   </div>
@@ -198,7 +225,7 @@ const ReservationDetails = () => {
                       {format(
                         parseISO(reservationData.checkOutDate),
                         "EEEE d MMMM yyyy",
-                        { locale: fr }
+                        { locale: fr },
                       )}
                     </p>
                   </div>
@@ -267,7 +294,7 @@ const ReservationDetails = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {services.map((service) => {
                   const selectedService = selectedServices.find(
-                    (s) => s.serviceId === service.id
+                    (s) => s.serviceId === service.id,
                   );
                   const quantity = selectedService
                     ? selectedService.quantity

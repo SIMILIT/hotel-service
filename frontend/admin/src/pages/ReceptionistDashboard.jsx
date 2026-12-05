@@ -27,8 +27,10 @@ import {
 } from "lucide-react";
 import axios from "axios";
 import toast, { Toaster } from "react-hot-toast";
+import { useNavigate } from "react-router-dom";
 
 const ReceptionistDashboard = () => {
+  const navigate = useNavigate();
   const [reservations, setReservations] = useState([]);
   const [clients, setClients] = useState([]);
   const [stats, setStats] = useState({
@@ -44,20 +46,15 @@ const ReceptionistDashboard = () => {
     const fetchData = async () => {
       try {
         setIsLoading(true);
+        const API_URL = "http://127.0.0.1:8002/api/admin/receptionist";
+        const config = { headers: { Accept: "application/json" } };
+
         const [statsRes, reservationsRes, clientsRes, chartRes] =
           await Promise.all([
-            axios.get(
-              "http://localhost/my-react-app/backend/models/dashboard.php?action=getStats"
-            ),
-            axios.get(
-              "http://localhost/my-react-app/backend/models/dashboard.php?action=getRecentReservations"
-            ),
-            axios.get(
-              "http://localhost/my-react-app/backend/models/dashboard.php?action=getRecentClients"
-            ),
-            axios.get(
-              "http://localhost/my-react-app/backend/models/dashboard.php?action=getReservationChartData"
-            ),
+            axios.get(`${API_URL}/stats`, config),
+            axios.get(`${API_URL}/recent-reservations`, config),
+            axios.get(`${API_URL}/recent-clients`, config),
+            axios.get(`${API_URL}/reservation-chart`, config),
           ]);
 
         setStats(statsRes.data);
@@ -132,7 +129,7 @@ const ReceptionistDashboard = () => {
           />
           <StatCard
             title="Chambres Occupées"
-            value={`${stats.occupiedRooms}/50`}
+            value={stats.occupiedRooms}
             icon={Hotel}
             color="text-purple-500"
             description="Taux d'occupation"
@@ -151,7 +148,7 @@ const ReceptionistDashboard = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <TrendingUp className="h-5 w-5 text-blue-500" />
-                Réservations par Jour
+                Réservations par Jour (Cette semaine)
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -161,8 +158,9 @@ const ReceptionistDashboard = () => {
                     <XAxis dataKey="name" />
                     <YAxis />
                     <Tooltip />
+                    {/* Le backend renvoie 'reservations' sans accent */}
                     <Bar
-                      dataKey="réservations"
+                      dataKey="reservations"
                       fill="#6366f1"
                       radius={[4, 4, 0, 0]}
                     />
@@ -193,11 +191,16 @@ const ReceptionistDashboard = () => {
                       <User className="h-5 w-5 text-blue-600" />
                     </div>
                     <div>
-                      <p className="font-medium">{client.nom}</p>
+                      <p className="font-medium">
+                        {client.nom} {client.prenom}
+                      </p>
                       <p className="text-sm text-gray-500">{client.email}</p>
                     </div>
                   </div>
                 ))}
+                {clients.length === 0 && (
+                  <p className="text-gray-500 text-sm">Aucun client récent.</p>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -231,9 +234,11 @@ const ReceptionistDashboard = () => {
                       <td className="py-3 px-4">
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            reservation.etatReservation === "Confirmée"
+                            reservation.etatReservation === "CONFIRMEE"
                               ? "bg-green-100 text-green-800"
-                              : "bg-yellow-100 text-yellow-800"
+                              : reservation.etatReservation === "EN_ATTENTE"
+                                ? "bg-yellow-100 text-yellow-800"
+                                : "bg-red-100 text-red-800"
                           }`}
                         >
                           {reservation.etatReservation}
@@ -251,7 +256,7 @@ const ReceptionistDashboard = () => {
           <Button
             variant="outline"
             className="flex flex-col items-center gap-2 p-6 h-auto hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200"
-            onClick={() => (window.location.href = "/ReservationManagement")}
+            onClick={() => navigate("/ReservationManagement")}
           >
             <Calendar className="h-6 w-6" />
             <span>Gérer les Réservations</span>
@@ -259,7 +264,7 @@ const ReceptionistDashboard = () => {
           <Button
             variant="outline"
             className="flex flex-col items-center gap-2 p-6 h-auto hover:bg-green-50 hover:text-green-600 hover:border-green-200"
-            onClick={() => (window.location.href = "/clientManagement")}
+            onClick={() => navigate("/clientManagement")}
           >
             <User className="h-6 w-6" />
             <span>Gérer les Clients</span>
@@ -267,7 +272,7 @@ const ReceptionistDashboard = () => {
           <Button
             variant="outline"
             className="flex flex-col items-center gap-2 p-6 h-auto hover:bg-purple-50 hover:text-purple-600 hover:border-purple-200"
-            onClick={() => (window.location.href = "/Facturation")}
+            onClick={() => navigate("/Facturation")}
           >
             <FileText className="h-6 w-6" />
             <span>Gérer la Facturation</span>
@@ -275,7 +280,7 @@ const ReceptionistDashboard = () => {
           <Button
             variant="outline"
             className="flex flex-col items-center gap-2 p-6 h-auto hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200"
-            onClick={() => (window.location.href = "/PaiementsEffectues")}
+            onClick={() => navigate("/PaiementsEffectues")}
           >
             <CreditCard className="h-6 w-6" />
             <span>Voir les Paiements</span>

@@ -52,43 +52,56 @@ const Reservation = () => {
     setError("");
 
     try {
-      const formattedParams = {
-        ...searchParams,
-        checkInDate: format(searchParams.checkInDate, "yyyy-MM-dd"),
-        checkOutDate: format(searchParams.checkOutDate, "yyyy-MM-dd"),
-      };
+      // 1. On formate les dates pour l'API Laravel
+      const dateDebut = format(searchParams.checkInDate, "yyyy-MM-dd");
+      const dateFin = format(searchParams.checkOutDate, "yyyy-MM-dd");
 
+      // 2. On appelle la nouvelle API publique
       const response = await fetch(
-        "http://localhost/client_project/backend/check_availability.php",
+        `http://127.0.0.1:8002/api/public/available-rooms?dateDebut=${dateDebut}&dateFin=${dateFin}`,
         {
-          method: "POST",
+          method: "GET",
           headers: {
-            "Content-Type": "application/json",
+            Accept: "application/json",
           },
-          body: JSON.stringify(formattedParams),
-        }
+        },
       );
 
       const data = await response.json();
 
-      // Vérifie si le backend retourne une erreur
-      if (data.error) {
-        throw new Error(data.message || "Erreur inconnue depuis le serveur");
+      if (!response.ok) {
+        throw new Error(data.error || "Erreur lors de la recherche");
       }
 
-      if (!Array.isArray(data)) {
-        throw new Error("Le format des données reçues est invalide.");
-      }
+      // 3. On adapte la réponse du backend à l'interface React
+      const mappedRooms = data.map((room) => ({
+        id: room.numeroChambre,
+        number: room.numeroChambre,
+        type: room.typeChambre,
+        capacity: room.capacite,
+        price: parseFloat(room.tarif), // Le tarif arrive en string "200.00"
+        description: room.caracteristiques || "Belle chambre confortable",
+        // On transforme la chaîne "Wifi, TV" en tableau pour l'affichage
+        features: room.caracteristiques
+          ? room.caracteristiques.split(",").map((f) => f.trim())
+          : ["Wifi", "Climatisation"],
+        // Image par défaut car la nouvelle API ne gère pas les images
+        images: [
+          "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=800&q=80",
+        ],
+      }));
 
-      setAvailableRooms(data);
+      // (Optionnel) Filtrer par type de chambre si sélectionné
+      const filteredRooms = searchParams.roomType
+        ? mappedRooms.filter((r) => r.type === searchParams.roomType)
+        : mappedRooms;
+
+      setAvailableRooms(filteredRooms);
       setHasSearched(true);
     } catch (error) {
       console.error("Erreur lors de la recherche de chambres:", error);
-      setAvailableRooms([]); // Vide la liste pour éviter l'appel à map sur undefined
-      setError(
-        error.message ||
-          "Une erreur est survenue lors de la recherche. Veuillez réessayer."
-      );
+      setAvailableRooms([]);
+      setError(error.message || "Une erreur est survenue.");
     } finally {
       setIsLoading(false);
     }
@@ -97,7 +110,7 @@ const Reservation = () => {
   const handleSelectRoom = (room) => {
     const nights = differenceInDays(
       searchParams.checkOutDate,
-      searchParams.checkInDate
+      searchParams.checkInDate,
     );
 
     const reservationData = {

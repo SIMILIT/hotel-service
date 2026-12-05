@@ -5,16 +5,20 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClientController;
 
-
-// Route publique pour se connecter
+// 👇 LA ROUTE LOGIN DOIT ÊTRE ICI (NON PROTÉGÉE)
 Route::post('/login', [AuthController::class, 'login']);
-
-// Route protégée (pour tester si le token fonctionne)
-Route::middleware('auth:api')->get('/me', function (Request $request) {
-    return $request->user();
-});
 
 // Clients
 Route::get('/clients/search', [ClientController::class, 'search']); // ⚠️ AVANT apiResource !
 Route::apiResource('clients', ClientController::class)
     ->parameters(['clients' => 'idClient']);
+
+// Routes protégées par Sanctum
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/me', function (Request $request) {
+        return $request->user();
+    });
+    
+    // Déconnexion
+    Route::post('/logout', [AuthController::class, 'logout']);
+});

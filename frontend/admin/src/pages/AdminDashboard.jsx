@@ -29,41 +29,20 @@ const fadeInUp = {
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState({
-    tauxOccupation: 75,
-    revenuQuotidien: 5200,
-    revenuMensuel: 156000,
-    chambresDisponibles: 12,
+    tauxOccupation: 0,
+    revenuQuotidien: 0,
+    revenuMensuel: 0,
+    chambresDisponibles: 0,
   });
-  const [recentReservations, setRecentReservations] = useState([
-    {
-      nom: "John Doe",
-      numeroChambre: "101",
-      dateDebut: "2024-03-20",
-      etatReservation: "Confirmée",
-      email: "john@example.com",
-    },
-    {
-      nom: "Jane Smith",
-      numeroChambre: "205",
-      dateDebut: "2024-03-21",
-      etatReservation: "En attente",
-      email: "jane@example.com",
-    },
-    {
-      nom: "Robert Brown",
-      numeroChambre: "304",
-      dateDebut: "2024-03-22",
-      etatReservation: "Confirmée",
-      email: "robert@example.com",
-    },
-  ]);
+  const [recentReservations, setRecentReservations] = useState([]);
   const [reservationStats, setReservationStats] = useState([]);
   const [revenueStats, setRevenueStats] = useState([]);
 
   const fetchStats = async () => {
     try {
       const response = await fetch(
-        "http://localhost/my-react-app/backend/models/admindashboard.php?action=getStats"
+        "http://127.0.0.1:8002/api/admin/dashboard/stats",
+        { headers: { Accept: "application/json" } },
       );
       const data = await response.json();
       setStats({
@@ -80,7 +59,8 @@ const AdminDashboard = () => {
   const fetchRecentReservations = async () => {
     try {
       const response = await fetch(
-        "http://localhost/my-react-app/backend/models/admindashboard.php?action=getRecentReservations"
+        "http://127.0.0.1:8002/api/admin/dashboard/recent-reservations",
+        { headers: { Accept: "application/json" } },
       );
       const data = await response.json();
       setRecentReservations(data);
@@ -92,7 +72,8 @@ const AdminDashboard = () => {
   const fetchReservationStats = async () => {
     try {
       const response = await fetch(
-        "http://localhost/my-react-app/backend/models/admindashboard.php?action=getReservationStats"
+        "http://127.0.0.1:8002/api/admin/dashboard/reservation-stats",
+        { headers: { Accept: "application/json" } },
       );
       const data = await response.json();
       setReservationStats(data);
@@ -104,7 +85,8 @@ const AdminDashboard = () => {
   const fetchRevenueStats = async () => {
     try {
       const response = await fetch(
-        "http://localhost/my-react-app/backend/models/admindashboard.php?action=getRevenueStats"
+        "http://127.0.0.1:8002/api/admin/dashboard/revenue-stats",
+        { headers: { Accept: "application/json" } },
       );
       const data = await response.json();
       setRevenueStats(data);
@@ -446,9 +428,12 @@ const AdminDashboard = () => {
                           <div className="font-medium text-gray-900">
                             {reservation.nom}
                           </div>
-                          <div className="text-sm text-gray-500">
-                            {reservation.email}
-                          </div>
+                          {/* Note: L'email n'est pas renvoyé par le nouveau backend, on l'affiche si présent */}
+                          {reservation.email && (
+                            <div className="text-sm text-gray-500">
+                              {reservation.email}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -463,9 +448,11 @@ const AdminDashboard = () => {
                     <td className="p-4">
                       <span
                         className={`px-3 py-1 rounded-full text-sm font-medium ${
-                          reservation.etatReservation === "Confirmée"
+                          reservation.etatReservation === "CONFIRMEE"
                             ? "bg-green-100 text-green-700"
-                            : "bg-yellow-100 text-yellow-700"
+                            : reservation.etatReservation === "EN_ATTENTE"
+                              ? "bg-yellow-100 text-yellow-700"
+                              : "bg-red-100 text-red-700"
                         }`}
                       >
                         {reservation.etatReservation}

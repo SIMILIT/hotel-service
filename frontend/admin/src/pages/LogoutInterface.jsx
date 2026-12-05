@@ -2,29 +2,55 @@ import React, { useState } from "react";
 import axios from "axios";
 import { LogOut, AlertTriangle, Loader2 } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
-
-const API_URL = "http://localhost/my-react-app/backend/models/auth.php";
+import { useNavigate } from "react-router-dom"; // On utilise React Router
 
 const LogoutInterface = () => {
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const navigate = useNavigate();
 
   const handleLogout = async () => {
     try {
       setIsLoggingOut(true);
-      await axios.get(`${API_URL}?logout=true`, { withCredentials: true });
-      toast.success("Déconnexion réussie");
+
+      // 1. Récupérer le token depuis le localStorage
+      const token = localStorage.getItem("token");
+
+      // 2. Appeler l'API de déconnexion avec le Token
+      await axios.post(
+        "http://127.0.0.1:8001/api/logout",
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/json",
+          },
+        },
+      );
+
+      // 3. Nettoyer le stockage local
+      localStorage.removeItem("token");
       localStorage.removeItem("user");
 
-      // Petit délai pour permettre à l'utilisateur de voir le message de succès
+      toast.success("Déconnexion réussie");
+
+      // 4. Rediriger vers la page de login
       setTimeout(() => {
-        window.location.href = "/";
+        navigate("/");
+        window.location.reload(); // Force le rafraîchissement pour vider l'état de l'App
       }, 1000);
     } catch (error) {
       console.error("Erreur lors de la déconnexion", error);
-      toast.error("Erreur lors de la déconnexion. Veuillez réessayer.");
+      // Même si le serveur échoue, on déconnecte l'utilisateur côté client
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      toast.success("Déconnecté localement");
+      setTimeout(() => {
+        navigate("/");
+        window.location.reload();
+      }, 1000);
+    } finally {
       setIsLoggingOut(false);
-      setShowConfirmModal(false);
     }
   };
 

@@ -16,23 +16,49 @@ import {
 } from "lucide-react";
 
 import toast from "react-hot-toast";
+
+// 👇 FONCTION HANDLE LOGOUT CORRIGÉE
 const handleLogout = async () => {
   try {
-    await axios.get(
-      "http://localhost/my-react-app/backend/models/auth.php?logout=true",
-      { withCredentials: true }
+    // 1. Récupérer le token
+    const token = localStorage.getItem("token");
+
+    // 2. Appeler la nouvelle API Laravel (Sanctum)
+    await axios.post(
+      "http://127.0.0.1:8001/api/logout",
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+      },
     );
+
     toast.success("Déconnexion réussie");
+
+    // 3. Nettoyer le stockage local (Token ET User)
+    localStorage.removeItem("token");
     localStorage.removeItem("user");
 
+    // 4. Rediriger
     setTimeout(() => {
       window.location.href = "/";
     }, 1000);
   } catch (error) {
     console.error("Erreur lors de la déconnexion", error);
-    toast.error("Erreur lors de la déconnexion. Veuillez réessayer.");
+
+    // Même si le serveur est injoignable, on nettoie le client
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    toast.success("Déconnecté");
+
+    setTimeout(() => {
+      window.location.href = "/";
+    }, 1000);
   }
 };
+
 const Sidebar = ({ role }) => {
   const location = useLocation();
   const [isHovered, setIsHovered] = useState(null);
@@ -95,7 +121,7 @@ const Sidebar = ({ role }) => {
   const logoutItem = {
     label: "Déconnexion",
     icon: <LogOut size={20} />,
-    onClick: handleLogout, // Déclenche immédiatement la déconnexion
+    onClick: handleLogout,
   };
 
   const menuItems =
@@ -150,7 +176,7 @@ const Sidebar = ({ role }) => {
       <div className="px-4 py-4 border-t">
         <button
           className="flex w-full items-center px-4 py-3 rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-600 transition-colors duration-200"
-          onClick={handleLogout} // Appel direct de la fonction
+          onClick={handleLogout}
         >
           <span className="mr-3">{logoutItem.icon}</span>
           <span className="font-medium">{logoutItem.label}</span>

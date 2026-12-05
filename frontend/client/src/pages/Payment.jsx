@@ -49,103 +49,65 @@ const Payment = () => {
     setError("");
 
     try {
-      // 🛠 Corriger les données avant l'envoi
-      const correctedReservationData = {
-        checkInDate: reservationData.checkInDate,
-        checkOutDate: reservationData.checkOutDate,
-        roomId: reservationData.room.id, // Assurez-vous que c'est le bon champ
-        customerInfo: reservationData.customerInfo,
-        selectedServices: reservationData.selectedServices.map((service) => ({
-          serviceId: service.serviceId, // Assurez-vous que c'est le bon champ
-          quantity: service.quantity,
-          price: service.price,
+      // 🛠 Formatage des données pour le nouveau Core-Service
+      const apiPayload = {
+        numeroChambre: reservationData.room.id,
+        dateDebut: reservationData.checkInDate,
+        dateFin: reservationData.checkOutDate,
+        customerInfo: {
+          identite: reservationData.customerInfo.identite,
+          nom: reservationData.customerInfo.lastName,
+          prenom: reservationData.customerInfo.firstName,
+          email: reservationData.customerInfo.email,
+          telephone: reservationData.customerInfo.phone,
+        },
+        services: reservationData.selectedServices.map((service) => ({
+          idService: service.serviceId,
+          quantite: service.quantity,
         })),
-        totalPrice: reservationData.totalPrice,
       };
 
-      console.log(
-        "Données corrigées envoyées à l'API :",
-        correctedReservationData
-      );
+      console.log("Données envoyées au Core-Service :", apiPayload);
 
-      // 🚀 Étape 1 : Créer la réservation
-      const bookingResponse = await fetch(
-        "http://localhost/client_project/backend/booking.php",
+      // 🚀 Envoi vers la nouvelle API publique du Core-Service (port 8002)
+      const response = await fetch(
+        "http://127.0.0.1:8002/api/public/reservations",
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(correctedReservationData),
-        }
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify(apiPayload),
+        },
       );
 
-      console.log("Réponse brute de booking.php :", bookingResponse);
+      const result = await response.json();
+      console.log("Réponse du Core-Service :", result);
 
-      if (!bookingResponse.ok) {
-        const errorText = await bookingResponse.text();
-        console.error("Erreur API Booking :", errorText);
-        throw new Error(`Erreur lors de la réservation: ${errorText}`);
-      }
-
-      const bookingData = await bookingResponse.json();
-      console.log("Réponse JSON de booking.php :", bookingData);
-
-      if (!bookingData || !bookingData.bookingId) {
-        throw new Error("L'ID de réservation est introuvable !");
-      }
-
-      const newBookingId = bookingData.bookingId;
-      setBookingId(newBookingId);
-
-      // 🚀 Étape 2 : Traiter le paiement
-      const paymentData = {
-        bookingId: newBookingId,
-        amount: reservationData.totalPrice,
-        paymentMethod: paymentMethod, // 'card' ou 'cash'
-        cardInfo: paymentMethod === "carte" ? cardInfo : null, // Informations de la carte si nécessaire
-      };
-
-      const paymentResponse = await fetch(
-        "http://localhost/client_project/backend/payment.php",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(paymentData),
-        }
-      );
-
-      console.log("Réponse brute de payment.php :", paymentResponse);
-
-      if (!paymentResponse.ok) {
-        const errorText = await paymentResponse.text();
-        console.error("Erreur API Payment :", errorText);
-
-        // Annuler la réservation si le paiement échoue
-        await fetch(
-          `http://localhost/client_project/backend/cancelBooking.php?bookingId=${newBookingId}`,
-          {
-            method: "DELETE",
-          }
+      if (!response.ok) {
+        // Gestion de l'erreur 409 (Chambre déjà réservée par quelqu'un d'autre)
+        throw new Error(
+          result.error || result.message || "Erreur lors de la réservation",
         );
-
-        throw new Error(`Erreur lors du paiement: ${errorText}`);
       }
 
-      const paymentResult = await paymentResponse.json();
-      console.log("Réponse JSON de payment.php :", paymentResult);
+      // 🚀 Succès : La réservation est créée en statut EN_ATTENTE.
+      // RabbitMQ a envoyé l'événement au Billing-Service pour générer la facture.
 
-      if (!paymentResult.success) {
-        throw new Error("Le paiement a échoué.");
-      }
-
-      // 🚀 Succès : Rediriger vers la facture
       setSuccess(true);
-      sessionStorage.setItem("bookingId", newBookingId);
+
+      // On stocke l'ID de la réservation pour la page de facture
+      sessionStorage.setItem("bookingId", result.reservation.idReservation);
+
       setTimeout(() => {
-        navigate("/reservation/invoice");
-      }, 2000);
+        navigate("/reservation/invoice"); // Page de confirmation
+      }, 3000);
     } catch (error) {
       console.error("Erreur lors du traitement :", error);
-      setError(error.message || "Une erreur est survenue.");
+      setError(
+        error.message || "Une erreur est survenue lors de la réservation.",
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -375,7 +337,7 @@ const Payment = () => {
                     {new Date(reservationData.checkInDate).toLocaleDateString()}{" "}
                     au{" "}
                     {new Date(
-                      reservationData.checkOutDate
+                      reservationData.checkOutDate,
                     ).toLocaleDateString()}
                   </p>
                   <p className="text-gray-600 text-sm">

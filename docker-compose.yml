@@ -71,7 +71,7 @@ services:
     ports:
       - "8001:8000"
     volumes:
-      - ./services/auth-service:/var/www/html # ← AJOUT
+      - ./services/auth-service:/var/www/html
     environment:
       - APP_ENV=local
       - APP_DEBUG=true
@@ -81,7 +81,10 @@ services:
       - DB_DATABASE=auth_db
       - DB_USERNAME=root
       - DB_PASSWORD=rootpassword
+      - DB_CHARSET=utf8mb4
+      - DB_COLLATION=utf8mb4_unicode_ci
       - SESSION_DRIVER=file
+      - PHP_CLI_SERVER_WORKERS=4
     depends_on:
       - auth-db
     networks:
@@ -104,9 +107,48 @@ services:
       - DB_DATABASE=core_db
       - DB_USERNAME=root
       - DB_PASSWORD=rootpassword
+      - DB_CHARSET=utf8mb4
+      - DB_COLLATION=utf8mb4_unicode_ci
       - SESSION_DRIVER=file
+      # 👈 AJOUT : Variables pour RabbitMQ (Publisher)
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - AUTH_SERVICE_URL=http://auth-service:8000
+      - PHP_CLI_SERVER_WORKERS=4
     depends_on:
       - core-db
+      - rabbitmq
+    networks:
+      - hotel-network
+
+  # 👈 AJOUT : Le conteneur qui écoute les paiements (Consumer)
+  core-service-consumer:
+    build:
+      context: ./services/core-service
+    container_name: core-consumer
+    volumes:
+      - ./services/core-service:/var/www/html
+    environment:
+      - APP_ENV=local
+      - APP_DEBUG=true
+      - APP_KEY=base64:9Xj2k3m4P5q6R7s8T9u0V1w2X3y4Z5a6B7c8D9e0F1g=
+      - DB_CONNECTION=mysql
+      - DB_HOST=core-db
+      - DB_DATABASE=core_db
+      - DB_USERNAME=root
+      - DB_PASSWORD=rootpassword
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+    depends_on:
+      - core-db
+      - rabbitmq
+    # On lance la commande d'écoute au démarrage
+    command: php artisan rabbit:listen-payments
+    restart: unless-stopped
     networks:
       - hotel-network
 
@@ -121,8 +163,14 @@ services:
       - DB_DATABASE=billing_db
       - DB_USERNAME=root
       - DB_PASSWORD=rootpassword
+      # 👈 AJOUT : Variables pour RabbitMQ (Publisher/Consumer pour billing)
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
     depends_on:
       - billing-db
+      - rabbitmq
     networks:
       - hotel-network
 

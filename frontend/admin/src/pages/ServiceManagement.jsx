@@ -29,16 +29,14 @@ const ServiceManagement = () => {
     setNotification({ show: true, message, type });
     setTimeout(
       () => setNotification({ show: false, message: "", type: "" }),
-      3000
+      3000,
     );
   };
 
   const fetchServices = async () => {
     setLoading(true);
     try {
-      const response = await fetch(
-        "http://localhost/my-react-app/backend/models/service.php"
-      );
+      const response = await fetch("http://127.0.0.1:8002/api/services");
       if (!response.ok)
         throw new Error("Erreur lors du chargement des services");
       const data = await response.json();
@@ -66,7 +64,9 @@ const ServiceManagement = () => {
     e.preventDefault();
     setLoading(true);
     const method = isEditing ? "PUT" : "POST";
-    const url = "http://localhost/my-react-app/backend/models/service.php";
+    const url = isEditing
+      ? `http://127.0.0.1:8002/api/services/${form.idService}`
+      : "http://127.0.0.1:8002/api/services";
 
     const requestData = isEditing
       ? { ...form }
@@ -79,7 +79,10 @@ const ServiceManagement = () => {
     try {
       const response = await fetch(url, {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
         body: JSON.stringify(requestData),
       });
 
@@ -110,8 +113,8 @@ const ServiceManagement = () => {
     setLoading(true);
     try {
       const response = await fetch(
-        `http://localhost/my-react-app/backend/models/service.php?idService=${idService}`,
-        { method: "DELETE" }
+        `http://127.0.0.1:8002/api/services/${idService}`,
+        { method: "DELETE" },
       );
 
       const result = await response.json();
