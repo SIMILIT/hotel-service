@@ -209,10 +209,17 @@ services:
     container_name: notification-service
     environment:
       - RABBITMQ_HOST=rabbitmq
+      - SMTP_HOST=smtp.gmail.com
+      - SMTP_PORT=587
+      - SMTP_USER=salaherrou1@gmail.com
+      - SMTP_PASSWORD=fbifrwpvanwnoyjd
+      - SMTP_FROM=salaherrou1@gmail.com
     depends_on:
       - rabbitmq
     networks:
       - hotel-network
+
+    restart: unless-stopped
 
 # ==========================================
 # VOLUMES ET RÉSEAUX

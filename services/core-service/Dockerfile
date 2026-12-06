@@ -17,7 +17,7 @@ WORKDIR /var/www/html
 COPY . .
 
 # Installer les dépendances Laravel
-RUN composer install --no-interaction --optimize-autoloader
+# RUN composer install --no-interaction --optimize-autoloader
 
 EXPOSE 8000
 

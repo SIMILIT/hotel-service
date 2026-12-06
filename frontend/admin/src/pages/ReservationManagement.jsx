@@ -252,6 +252,7 @@ const ReservationManagement = () => {
 
     const reservationToAdd = {
       idClient: selectedClient.idClient,
+      client_email: selectedClient.email,
       numeroChambre: selectedChambre.numeroChambre,
       dateDebut: form.dateDebut,
       dateFin: form.dateFin,
@@ -335,6 +336,7 @@ const ReservationManagement = () => {
     const updatedReservation = {
       idReservation: editingReservation.idReservation,
       idClient: selectedClient.idClient,
+      client_email: selectedClient.email,
       numeroChambre: selectedChambre.numeroChambre,
       dateDebut: form.dateDebut,
       dateFin: form.dateFin,

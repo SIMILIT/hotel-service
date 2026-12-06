@@ -122,12 +122,15 @@ class PublicReservationController extends Controller
             });
             
             // 4. Publier l'événement pour le service de facturation
+                                   // 4. Publier l'événement pour le service de facturation et de notification
             $this->publisher->publish('reservation.created', [
                 'idReservation' => $reservation->idReservation,
                 'idClient' => $reservation->idClient,
                 'numeroChambre' => $reservation->numeroChambre,
                 'dateDebut' => $reservation->dateDebut->format('Y-m-d'),
                 'dateFin' => $reservation->dateFin->format('Y-m-d'),
+                // 👇 AJOUTER CETTE LIGNE
+                'client_email' => $client['email'] ?? $validated['customerInfo']['email'],
             ]);
             return response()->json([
                 'message' => 'Réservation effectuée avec succès',

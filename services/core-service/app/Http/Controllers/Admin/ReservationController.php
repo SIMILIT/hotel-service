@@ -6,12 +6,23 @@ use App\Models\Reservation;
 use App\Models\Chambre;
 use App\Models\Service;
 use App\Services\RabbitMQPublisher;
+use App\Services\AuthClientService; // 👈 Ajout de l'import
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Exception;
 
 class ReservationController extends Controller
 {
+    protected $publisher;
+    protected $authClient;
+
+    // 👇 Injection dans le constructeur (comme dans PublicReservationController)
+    public function __construct(RabbitMQPublisher $publisher, AuthClientService $authClient)
+    {
+        $this->publisher = $publisher;
+        $this->authClient = $authClient;
+    }
+
     public function index()
     {
         return response()->json(
@@ -25,7 +36,7 @@ class ReservationController extends Controller
         return response()->json($reservation);
     }
 
-    public function store(Request $request, RabbitMQPublisher $publisher)
+    public function store(Request $request)
     {
         $validated = $request->validate([
             'idClient' => 'required|integer',
@@ -50,12 +61,25 @@ class ReservationController extends Controller
                 ]);
             });
 
-            $publisher->publish('reservation.created', [
+            // 👇 On récupère l'email du client via l'auth-service
+            $clientEmail = $validated['client_email'] ?? null;
+             if (!$clientEmail) {
+                try {
+                    $client = $this->authClient->getClient($reservation->idClient);
+                    $clientEmail = $client['email'] ?? 'client@example.com';
+                } catch (\Exception $e) {
+                    \Log::warning("AuthService timeout, utilisation de l'email par défaut.");
+                    $clientEmail = 'client@example.com';
+                }
+            }
+            // 👇 On utilise $this->publisher->publish (maintenant que c'est défini dans le constructeur)
+            $this->publisher->publish('reservation.created', [
                 'idReservation' => $reservation->idReservation,
                 'idClient' => $reservation->idClient,
                 'numeroChambre' => $reservation->numeroChambre,
                 'dateDebut' => $reservation->dateDebut->format('Y-m-d'),
                 'dateFin' => $reservation->dateFin->format('Y-m-d'),
+                'client_email' => $clientEmail,
             ]);
 
             return response()->json([
@@ -75,11 +99,12 @@ class ReservationController extends Controller
     {
         $reservation = Reservation::findOrFail($id);
 
-        $validated = $request->validate([
-            'idClient' => 'sometimes|integer',
-            'numeroChambre' => 'sometimes|integer|exists:chambre,numeroChambre',
-            'dateDebut' => 'sometimes|date',
-            'dateFin' => 'sometimes|date|after:dateDebut',
+                $validated = $request->validate([
+            'idClient' => 'required|integer',
+            'client_email' => 'nullable|email', // 👈 AJOUTER CETTE LIGNE
+            'numeroChambre' => 'required|integer|exists:chambre,numeroChambre',
+            'dateDebut' => 'required|date',
+            'dateFin' => 'required|date|after:dateDebut',
             'etatReservation' => 'sometimes|in:EN_ATTENTE,CONFIRMEE,EN_COURS,TERMINEE,ANNULEE'
         ]);
 
@@ -89,7 +114,6 @@ class ReservationController extends Controller
                 $start = $validated['dateDebut'] ?? $reservation->dateDebut->format('Y-m-d');
                 $end = $validated['dateFin'] ?? $reservation->dateFin->format('Y-m-d');
 
-                // Si les dates ou la chambre changent, on revérifie les conflits
                 if (isset($validated['numeroChambre']) || isset($validated['dateDebut']) || isset($validated['dateFin'])) {
                     Chambre::where('numeroChambre', $room)->lockForUpdate()->firstOrFail();
                     $this->checkDateConflict($room, $start, $end, $reservation->idReservation);
@@ -114,16 +138,12 @@ class ReservationController extends Controller
         return response()->json(['message' => 'Réservation supprimée avec succès']);
     }
 
-    // --- ACTIONS MÉTIER ---
-
     public function checkIn($id)
     {
         $reservation = Reservation::findOrFail($id);
-
         if ($reservation->etatReservation !== 'CONFIRMEE') {
             return response()->json(['error' => 'La réservation doit être CONFIRMEE pour faire un check-in.'], 400);
         }
-
         $reservation->update(['etatReservation' => 'EN_COURS']);
         return response()->json(['message' => 'Check-in effectué avec succès', 'reservation' => $reservation]);
     }
@@ -131,11 +151,9 @@ class ReservationController extends Controller
     public function checkOut($id)
     {
         $reservation = Reservation::findOrFail($id);
-
         if ($reservation->etatReservation !== 'EN_COURS') {
             return response()->json(['error' => 'La réservation doit être EN_COURS pour faire un check-out.'], 400);
         }
-
         $reservation->update(['etatReservation' => 'TERMINEE']);
         return response()->json(['message' => 'Check-out effectué avec succès', 'reservation' => $reservation]);
     }
@@ -145,14 +163,10 @@ class ReservationController extends Controller
         $request->validate([
             'etatReservation' => 'required|in:EN_ATTENTE,CONFIRMEE,EN_COURS,TERMINEE,ANNULEE'
         ]);
-
         $reservation = Reservation::findOrFail($id);
         $reservation->update(['etatReservation' => $request->etatReservation]);
-
         return response()->json(['message' => 'Statut mis à jour', 'reservation' => $reservation]);
     }
-
-    // --- GESTION DES SERVICES ---
 
     public function assignService(Request $request, $id)
     {
@@ -160,10 +174,8 @@ class ReservationController extends Controller
             'idService' => 'required|integer|exists:service,idService',
             'quantite' => 'required|integer|min:1'
         ]);
-
         $reservation = Reservation::findOrFail($id);
         $service = Service::findOrFail($request->idService);
-
         $montantTotal = $service->tarif * $request->quantite;
 
         $serviceReservation = $reservation->services()->create([
@@ -182,13 +194,9 @@ class ReservationController extends Controller
     {
         $reservation = Reservation::findOrFail($id);
         $serviceReservation = $reservation->services()->findOrFail($idServiceReservation);
-        
         $serviceReservation->delete();
-
         return response()->json(['message' => 'Service désaffecté avec succès']);
     }
-
-    // --- MÉTHODE PRIVÉE DE VÉRIFICATION ---
 
     private function checkDateConflict($room, $start, $end, $excludeId = null)
     {
