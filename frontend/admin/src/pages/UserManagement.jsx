@@ -14,7 +14,13 @@ import {
 } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 
-const API_URL = "http://localhost/my-react-app/backend/models/utilisateur.php";
+const API_URL = "http://localhost:8001/api/utilisateurs";
+const authHeaders = () => ({
+  headers: {
+    Authorization: `Bearer ${localStorage.getItem("token")}`,
+    Accept: "application/json",
+  },
+});
 
 const UserManagement = () => {
   const [users, setUsers] = useState([]);
@@ -35,7 +41,7 @@ const UserManagement = () => {
   const fetchUsers = async () => {
     try {
       setIsLoading(true);
-      const response = await axios.get(API_URL);
+      const response = await axios.get(API_URL, authHeaders());
       setUsers(response.data);
     } catch (error) {
       toast.error("Erreur lors du chargement des utilisateurs");
@@ -55,10 +61,10 @@ const UserManagement = () => {
     try {
       setIsSubmitting(true);
       if (isEditing) {
-        await axios.put(API_URL, form);
+        await axios.put(`${API_URL}/${form.idUtilisateur}`, form, authHeaders());
         toast.success("Utilisateur modifié avec succès");
       } else {
-        await axios.post(API_URL, form);
+        await axios.post(API_URL, form, authHeaders());
         toast.success("Utilisateur ajouté avec succès");
       }
       resetForm();
@@ -88,7 +94,7 @@ const UserManagement = () => {
     }
 
     try {
-      await axios.delete(API_URL, { data: { idUtilisateur } });
+      await axios.delete(`${API_URL}/${idUtilisateur}`, authHeaders());
       toast.success("Utilisateur supprimé avec succès");
       fetchUsers();
     } catch (error) {
