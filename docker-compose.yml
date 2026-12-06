@@ -89,6 +89,35 @@ services:
       - auth-db
     networks:
       - hotel-network
+      
+  auth-consumer:
+    build:
+      context: ./services/auth-service
+    container_name: auth-consumer
+    command: php artisan rabbit:listen-reservations
+    volumes:
+      - ./services/auth-service:/var/www/html
+    environment:
+      - APP_ENV=local
+      - APP_DEBUG=true
+      - APP_KEY=base64:9Xj2k3m4P5q6R7s8T9u0V1w2X3y4Z5a6B7c8D9e0F1g=
+      - DB_CONNECTION=mysql
+      - DB_HOST=auth-db
+      - DB_DATABASE=auth_db
+      - DB_USERNAME=root
+      - DB_PASSWORD=rootpassword
+      - DB_CHARSET=utf8mb4
+      - DB_COLLATION=utf8mb4_unicode_ci
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+    depends_on:
+      - auth-db
+      - rabbitmq
+    networks:
+      - hotel-network
+    restart: unless-stopped
 
   core-service:
     build:
