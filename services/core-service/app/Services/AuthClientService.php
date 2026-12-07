@@ -10,16 +10,17 @@ class AuthClientService
 
     public function __construct()
     {
-        // Nom du conteneur Docker défini dans docker-compose
         $this->baseUrl = "http://auth-service:8000/api"; 
     }
 
     public function findByIdentity($identite)
     {
         try {
-            $response = Http::timeout(10)->get("{$this->baseUrl}/clients/search", [
-                'identite' => $identite
-            ]);
+            $response = Http::timeout(10) // On augmente le timeout
+                ->withHeaders(['Accept' => 'application/json']) // 👈 CRUCIAL
+                ->get("{$this->baseUrl}/clients/search", [
+                    'identite' => $identite
+                ]);
             
             if ($response->successful()) {
                 return $response->json();
@@ -34,40 +35,31 @@ class AuthClientService
     public function createClient(array $data)
     {
         try {
-            $response = Http::timeout(10)->post("{$this->baseUrl}/clients", $data);
+            $response = Http::timeout(10)
+                ->withHeaders(['Accept' => 'application/json']) // 👈 CRUCIAL
+                ->post("{$this->baseUrl}/clients", $data);
+
             if ($response->successful()) {
-                return $response->json()['client'];
+                return $response->json()['client'] ?? null; // 👈 Sécurité si 'client' est null
             }
-            Log::error("AuthClient (create): " . $response->body());
+            
+            Log::error("AuthClient (create) a échoué: " . $response->body());
             return null;
         } catch (\Exception $e) {
-            Log::error("AuthClient (create): " . $e->getMessage());
+            Log::error("Erreur AuthClient (create): " . $e->getMessage());
             return null;
         }
     }
     
-    public function updateClient($idClient, array $data)
-    {
-        try {
-            $response = Http::timeout(10)->put("{$this->baseUrl}/clients/{$idClient}", $data);
-            return $response->successful() ? $response->json()['client'] : null;
-        } catch (\Exception $e) {
-            Log::error("AuthClient (update): " . $e->getMessage());
-            return null;
-        }
-    }
-
     public function getClient($idClient)
     {
         try {
-            $response = Http::timeout(10)->get("{$this->baseUrl}/clients/{$idClient}");
-            
-            if ($response->successful()) {
-                return $response->json();
-            }
-            return null;
+            $response = Http::timeout(10)
+                ->withHeaders(['Accept' => 'application/json'])
+                ->get("{$this->baseUrl}/clients/{$idClient}");
+            return $response->successful() ? $response->json() : null;
         } catch (\Exception $e) {
-            Log::error("Erreur AuthClient (getClient): " . $e->getMessage());
+            Log::error("Erreur AuthClient (get): " . $e->getMessage());
             return null;
         }
     }

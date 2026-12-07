@@ -66,6 +66,7 @@ class PublicReservationController extends Controller
 
         try {
             // 1. On cherche ou on crée le client dans l'auth-service
+                        // 1. On cherche ou on crée le client dans l'auth-service
             $client = $this->authClient->findByIdentity($validated['customerInfo']['identite']);
             
             if (!$client) {
@@ -77,8 +78,13 @@ class PublicReservationController extends Controller
                     'identite' => $validated['customerInfo']['identite'],
                 ]);
                 
+                // 👇 Si la création échoue, on retente une recherche (le client a peut-être été créé entre temps)
                 if (!$client) {
-                    throw new Exception("Impossible de créer le profil client dans le système d'authentification.");
+                    $client = $this->authClient->findByIdentity($validated['customerInfo']['identite']);
+                    
+                    if (!$client) {
+                        throw new Exception("Impossible de créer ou de trouver le profil client. Vérifiez l'identité.");
+                    }
                 }
             }
 
@@ -122,10 +128,10 @@ class PublicReservationController extends Controller
             });
 
 
-            $dateDebut = \Carbon\Carbon::parse($reservation->dateDebut);
-            $dateFin = \Carbon\Carbon::parse($reservation->dateFin);
+            $dateDebut = \Carbon\Carbon::parse($reservation->dateDebut)->startOfDay();
+            $dateFin = \Carbon\Carbon::parse($reservation->dateFin)->startOfDay();
             $nights = $dateDebut->diffInDays($dateFin);
-            if ($nights <= 0) $nights = 1; // Sécurité au moins 1 nuit
+            if ($nights <= 0) $nights = 1; 
 
             $room = Chambre::find($reservation->numeroChambre);
             $totalPrice = $room->tarif * $nights;

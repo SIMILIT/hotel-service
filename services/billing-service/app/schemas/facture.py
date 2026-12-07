@@ -23,8 +23,9 @@ class FactureResponse(BaseModel):
     client_telephone: Optional[str] = None
     dateDebut: Optional[str] = None
     dateFin: Optional[str] = None
+    numeroChambre: Optional[int] = None
+    typeChambre: Optional[str] = None
     services_utilises: Optional[str] = "Aucun service"
-
     model_config = ConfigDict(from_attributes=True)
 
 class FactureUpdate(BaseModel):

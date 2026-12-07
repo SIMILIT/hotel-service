@@ -5,6 +5,8 @@ import httpx
 from typing import Optional
 from app.database import get_db
 from app.models.facture import Facture
+from datetime import datetime, timedelta
+from app.models.paiement import Paiement
 
 router = APIRouter(prefix="/rapports", tags=["Rapports"])
 CORE_SERVICE_URL = "http://core-service:8000/api"
@@ -76,3 +78,37 @@ def get_service_usage():
     except Exception as e:
         print(f"⚠️ Erreur CoreService (services): {e}")
     return []
+
+# 👇 NOUVELLE ROUTE POUR LES REVENUS DU DASHBOARD
+@router.get("/dashboard-revenues")
+def get_dashboard_revenues(db: Session = Depends(get_db)):
+    today = datetime.now().date()
+    start_of_month = today.replace(day=1)
+
+    # 1. Revenu quotidien (Somme des paiements réussis aujourd'hui)
+    daily = db.query(func.sum(Paiement.montant)).filter(
+        func.date(Paiement.date_paiement) == today,
+        Paiement.statut == "Réussi"
+    ).scalar() or 0.0
+
+    # 2. Revenu mensuel (Somme des paiements réussis ce mois-ci)
+    monthly = db.query(func.sum(Paiement.montant)).filter(
+        func.date(Paiement.date_paiement) >= start_of_month,
+        Paiement.statut == "Réussi"
+    ).scalar() or 0.0
+
+    # 3. Données pour le graphique (7 derniers jours)
+    chart_data = []
+    for i in range(6, -1, -1):
+        day = today - timedelta(days=i)
+        day_rev = db.query(func.sum(Paiement.montant)).filter(
+            func.date(Paiement.date_paiement) == day,
+            Paiement.statut == "Réussi"
+        ).scalar() or 0.0
+        chart_data.append({"date": day.strftime("%Y-%m-%d"), "revenue": float(day_rev)})
+
+    return {
+        "quotidien": float(daily),
+        "mensuel": float(monthly),
+        "chart": chart_data
+    }

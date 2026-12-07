@@ -83,30 +83,29 @@ class DashboardController extends Controller
 
     // --- MÉTHODES PRIVÉES / SIMULATIONS ---
 
-    private function getRevenusFromBillingService()
+   private function getRevenusFromBillingService()
     {
-        // TODO: Remplacer par un vrai appel HTTP vers le billing-service quand il sera prêt
-        /*
         try {
-            $response = Http::get('http://billing-service:8000/api/dashboard/revenues');
-            if ($response->successful()) return $response->json();
-        } catch (\Exception $e) {}
-        */
-        
-        return [
-            'quotidien' => 1500.00, // Simulé pour le test
-            'mensuel' => 45000.00   // Simulé pour le test
-        ];
+            $response = Http::timeout(5)->get('http://billing-service:8000/rapports/dashboard-revenues');
+            if ($response->successful()) {
+                return $response->json();
+            }
+        } catch (\Exception $e) {
+            \Log::error("Erreur BillingService (Revenus): " . $e->getMessage());
+        }
+        return ['quotidien' => 0, 'mensuel' => 0]; // Fallback en cas de panne
     }
 
     public function getRevenueStats()
     {
-        // TODO: Appeler le billing-service ici aussi
-        // Pour l'instant on renvoie des fausses données pour tester le graphique
-        return response()->json([
-            ['date' => now()->subDays(2)->format('Y-m-d'), 'revenue' => 1200],
-            ['date' => now()->subDays(1)->format('Y-m-d'), 'revenue' => 1800],
-            ['date' => now()->format('Y-m-d'), 'revenue' => 1500],
-        ]);
+        try {
+            $response = Http::timeout(5)->get('http://billing-service:8000/rapports/dashboard-revenues');
+            if ($response->successful()) {
+                return response()->json($response->json()['chart']);
+            }
+        } catch (\Exception $e) {
+            \Log::error("Erreur BillingService (Chart): " . $e->getMessage());
+        }
+        return response()->json([]); // Fallback
     }
 }

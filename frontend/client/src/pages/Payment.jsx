@@ -49,7 +49,7 @@ const Payment = () => {
     setError("");
 
     try {
-      // 🛠 Formatage des données pour le nouveau Core-Service
+      // 1. On prépare les données de réservation
       const apiPayload = {
         numeroChambre: reservationData.room.id,
         dateDebut: reservationData.checkInDate,
@@ -67,9 +67,7 @@ const Payment = () => {
         })),
       };
 
-      console.log("Données envoyées au Core-Service :", apiPayload);
-
-      // 🚀 Envoi vers la nouvelle API publique du Core-Service (port 8002)
+      // 🚀 2. On crée la réservation dans le Core-Service
       const response = await fetch(
         "http://127.0.0.1:8002/api/public/reservations",
         {
@@ -83,25 +81,52 @@ const Payment = () => {
       );
 
       const result = await response.json();
-      console.log("Réponse du Core-Service :", result);
 
       if (!response.ok) {
-        // Gestion de l'erreur 409 (Chambre déjà réservée par quelqu'un d'autre)
         throw new Error(
           result.error || result.message || "Erreur lors de la réservation",
         );
       }
 
-      // 🚀 Succès : La réservation est créée en statut EN_ATTENTE.
-      // RabbitMQ a envoyé l'événement au Billing-Service pour générer la facture.
+      const newReservationId = result.reservation.idReservation;
+      sessionStorage.setItem("bookingId", newReservationId);
+
+      // 🚀 3. SI C'EST UN PAIEMENT PAR CARTE, ON DÉCLENCHE LE PAIEMENT
+      if (paymentMethod === "carte") {
+        // On attend 1.5s que RabbitMQ génère la facture
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+
+        // On cherche la facture associée à cette réservation
+        const facturesRes = await fetch("http://127.0.0.1:8003/factures/", {
+          headers: { Accept: "application/json" },
+        });
+        const factures = await facturesRes.json();
+        const myFacture = factures.find(
+          (f) => f.idReservation === newReservationId,
+        );
+
+        if (myFacture) {
+          // On paie la facture avec le Billing-Service
+          await fetch("http://127.0.0.1:8003/paiements/", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
+            body: JSON.stringify({
+              id_facture: myFacture.id,
+              montant: myFacture.montant_total,
+              methode: "Carte",
+              statut: "Réussi", // 👈 Cela va passer la facture en "Payée"
+            }),
+          });
+        }
+      }
+      // Si c'est "cash", on ne fait rien, la facture restera "En attente"
 
       setSuccess(true);
-
-      // On stocke l'ID de la réservation pour la page de facture
-      sessionStorage.setItem("bookingId", result.reservation.idReservation);
-
       setTimeout(() => {
-        navigate("/reservation/invoice"); // Page de confirmation
+        navigate("/reservation/invoice");
       }, 3000);
     } catch (error) {
       console.error("Erreur lors du traitement :", error);

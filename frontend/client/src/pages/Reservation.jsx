@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
-import { format, addDays, differenceInDays } from "date-fns";
+import { format, addDays, differenceInCalendarDays } from "date-fns"; // 👈 On change le nom de la fonction
 import { fr } from "date-fns/locale";
 import {
   FiCalendar,
@@ -108,7 +108,8 @@ const Reservation = () => {
   };
 
   const handleSelectRoom = (room) => {
-    const nights = differenceInDays(
+    // 👇 Utilisez differenceInCalendarDays au lieu de differenceInDays
+    const nights = differenceInCalendarDays(
       searchParams.checkOutDate,
       searchParams.checkInDate,
     );

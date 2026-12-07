@@ -30,7 +30,15 @@ class ReceptionistDashboardController extends Controller
             }
         });
 
-        $dailyRevenue = 1500.00; // Simulé
+        $dailyRevenue = 0;
+        try {
+            $response = Http::timeout(5)->get('http://billing-service:8000/rapports/dashboard-revenues');
+            if ($response->successful()) {
+                $dailyRevenue = $response->json()['quotidien'];
+            }
+        } catch (\Exception $e) {
+            \Log::error("Erreur BillingService (Revenu Réceptionniste): " . $e->getMessage());
+        }
 
         return response()->json([
             'reservationsToday' => $reservationsToday,

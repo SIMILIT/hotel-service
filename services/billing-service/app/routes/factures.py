@@ -79,6 +79,11 @@ def get_factures(db: Session = Depends(get_db)):
             client = clients_dict.get(f.idClient) or {}
             reservation = reservations_dict.get(f.idReservation) or {}
             
+            # 👇 Extraction des infos de la chambre depuis l'objet réservation
+            chambre_info = reservation.get("chambre", {})
+            num_chambre = chambre_info.get("numeroChambre") or reservation.get("numeroChambre") or None
+            type_chambre = chambre_info.get("typeChambre", "Chambre")
+            
             client_nom = f"{client.get('nom', '')} {client.get('prenom', '')}".strip() or f"Client #{f.idClient}"
             
             result.append({
@@ -93,6 +98,9 @@ def get_factures(db: Session = Depends(get_db)):
                 "client_telephone": client.get("telephone", "Téléphone inconnu"),
                 "dateDebut": reservation.get("dateDebut", "Date inconnue"),
                 "dateFin": reservation.get("dateFin", "Date inconnue"),
+                # 👇 Ajout des champs pour la facture
+                "numeroChambre": num_chambre,
+                "typeChambre": type_chambre,
                 "services_utilises": "Voir détails"
             })
         
