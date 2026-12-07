@@ -350,11 +350,36 @@ const ClientManagement = () => {
 
   const fetchReservations = async (idClient) => {
     try {
+      // 👇 On appelle le Core-Service (port 8002) au lieu de l'ancien PHP
       const response = await fetch(
-        `http://localhost/my-react-app/backend/models/client.php?idClient=${idClient}`,
+        "http://127.0.0.1:8002/api/admin/reservations",
+        {
+          headers: {
+            Accept: "application/json",
+          },
+        },
       );
+
+      if (!response.ok) throw new Error("Erreur réseau");
+
       const data = await response.json();
-      setReservations(data);
+
+      // 👇 On filtre côté client pour ne garder que les réservations de CE client
+      const clientReservations = data.filter(
+        (res) => res.idClient === idClient,
+      );
+
+      // On adapte le format pour l'affichage dans le tableau
+      const formattedReservations = clientReservations.map((res) => ({
+        idReservation: res.idReservation,
+        dateDebut: res.dateDebut,
+        dateFin: res.dateFin,
+        etatReservation: res.etatReservation,
+        numeroChambre: res.numeroChambre,
+        typeChambre: res.chambre?.typeChambre || "Inconnu", // 👈 On récupère le type depuis la relation
+      }));
+
+      setReservations(formattedReservations);
       setShowReservationModal(true);
     } catch (error) {
       console.error("Erreur lors du chargement des réservations :", error);

@@ -34,6 +34,9 @@ class ListenPaymentsCommand extends Command
             $data = json_decode($msg->body, true);
             $event = $data['event'] ?? '';
 
+            \Log::info("DEBUG CONSUMER - Message reçu : " . json_encode($data)); 
+
+
             $this->info("Message reçu : $event");
 
             if ($event === 'payment.completed' && isset($data['idReservation'])) {

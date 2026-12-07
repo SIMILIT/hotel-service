@@ -89,7 +89,7 @@ services:
       - auth-db
     networks:
       - hotel-network
-      
+
   auth-consumer:
     build:
       context: ./services/auth-service
@@ -184,19 +184,23 @@ services:
   billing-service:
     build:
       context: ./services/billing-service
+      dockerfile: Dockerfile
     container_name: billing-service
     ports:
       - "8003:8000"
     environment:
       - DB_HOST=billing-db
-      - DB_DATABASE=billing_db
-      - DB_USERNAME=root
+      - DB_NAME=billing_db
+      - DB_USER=root
       - DB_PASSWORD=rootpassword
       # 👈 AJOUT : Variables pour RabbitMQ (Publisher/Consumer pour billing)
       - RABBITMQ_HOST=rabbitmq
       - RABBITMQ_PORT=5672
       - RABBITMQ_USER=guest
       - RABBITMQ_PASSWORD=guest
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq/
+      - PYTHONUNBUFFERED=1
+
     depends_on:
       - billing-db
       - rabbitmq

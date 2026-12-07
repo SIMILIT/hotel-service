@@ -40,6 +40,7 @@ const ReservationManagement = () => {
     prenom: "",
     email: "",
     telephone: "",
+    identite: "",
   });
   const [searchClient, setSearchClient] = useState("");
   const [services, setServices] = useState([]);
@@ -57,16 +58,12 @@ const ReservationManagement = () => {
   };
 
   useEffect(() => {
+    // On lance TOUTES les requêtes en même temps, sans attendre
     fetchChambres();
     fetchClients();
     fetchServices();
+    fetchReservations();
   }, []);
-
-  useEffect(() => {
-    if (clients.length > 0 && chambres.length > 0) {
-      fetchReservations();
-    }
-  }, [clients, chambres]);
 
   const fetchReservations = async () => {
     try {
@@ -80,27 +77,19 @@ const ReservationManagement = () => {
 
       const data = await response.json();
 
-      const reservationsWithDetails = data.map((reservation) => {
-        const client = clients.find((c) => c.idClient === reservation.idClient);
-
-        // Formatage des services
-        const formattedServices = (reservation.services || []).map((s) => ({
+      // 👇 On formate les services, mais on ne cherche PAS les clients ici (pour ne pas bloquer)
+      const formattedData = data.map((res) => ({
+        ...res,
+        services: (res.services || []).map((s) => ({
           idServiceReservation: s.idServiceReservation,
           idService: s.idService,
           nomService: s.service?.nomService,
           tarif: s.service?.tarif,
           quantite: s.quantite,
-        }));
+        })),
+      }));
 
-        return {
-          ...reservation,
-          client,
-          chambre: reservation.chambre,
-          services: formattedServices,
-        };
-      });
-
-      setReservations(reservationsWithDetails);
+      setReservations(formattedData);
     } catch (error) {
       console.error("Error fetching reservations:", error);
       alert("Failed to fetch reservations.");
@@ -216,7 +205,13 @@ const ReservationManagement = () => {
         // <-- REMPLACER result.success par response.ok
         await fetchClients();
         setForm({ ...form, client: `${newClient.nom} ${newClient.prenom}` });
-        setNewClient({ nom: "", prenom: "", email: "", telephone: "" });
+        setNewClient({
+          nom: "",
+          prenom: "",
+          email: "",
+          telephone: "",
+          identite: "",
+        });
         setIsClientModalOpen(false);
       } else {
         alert(
@@ -590,9 +585,14 @@ const ReservationManagement = () => {
   );
 
   const filteredReservations = reservations.filter((reservation) => {
+    // 👇 On cherche le client correspondant à la réservation
+    const client = clients.find((c) => c.idClient === reservation.idClient);
     const clientName =
-      `${reservation.client?.nom} ${reservation.client?.prenom}`.toLowerCase();
+      `${client?.nom || ""} ${client?.prenom || ""}`.toLowerCase();
     const searchValue = searchClient.toLowerCase();
+
+    // Si la recherche est vide, on affiche tout. Sinon on filtre par nom.
+    if (searchValue === "") return true;
     return clientName.includes(searchValue);
   });
 
@@ -665,189 +665,165 @@ const ReservationManagement = () => {
 
       {/* Liste des réservations */}
       <div className="space-y-4">
-        {currentReservations.map((reservation) => (
-          <div
-            key={reservation.idReservation}
-            className="bg-white rounded-xl shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden"
-          >
-            <div className="p-6">
-              <div className="flex justify-between items-start mb-4">
-                <div className="flex items-start gap-4">
-                  <div className="flex-shrink-0">
+        {/* 👇 4. CORRECTION : On cherche le client directement dans le rendu */}
+        {currentReservations.map((reservation) => {
+          const client = clients.find(
+            (c) => c.idClient === reservation.idClient,
+          );
+          return (
+            <div
+              key={reservation.idReservation}
+              className="bg-white rounded-xl shadow-md overflow-hidden"
+            >
+              <div className="p-6">
+                <div className="flex justify-between items-start mb-4">
+                  <div className="flex items-start gap-4">
                     <User className="w-10 h-10 text-gray-400" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-semibold text-gray-800">
-                      {reservation.client?.nom} {reservation.client?.prenom}
-                    </h3>
-                    <p className="text-gray-500">
-                      Chambre {reservation.chambre?.numeroChambre} -{" "}
-                      {reservation.chambre?.typeChambre}
-                    </p>
-                    <div className="flex items-center gap-2 mt-2">
-                      <Calendar className="w-4 h-4 text-gray-400" />
-                      <span className="text-sm text-gray-600">
-                        {new Date(reservation.dateDebut).toLocaleDateString()} -{" "}
-                        {new Date(reservation.dateFin).toLocaleDateString()}
-                      </span>
+                    <div>
+                      <h3 className="text-xl font-semibold text-gray-800">
+                        {client
+                          ? `${client.nom} ${client.prenom}`
+                          : `Client #${reservation.idClient}`}
+                      </h3>
+                      <p className="text-gray-500">
+                        Chambre {reservation.chambre?.numeroChambre} -{" "}
+                        {reservation.chambre?.typeChambre}
+                      </p>
+                      <div className="flex items-center gap-2 mt-2">
+                        <Calendar className="w-4 h-4 text-gray-400" />
+                        <span className="text-sm text-gray-600">
+                          {new Date(reservation.dateDebut).toLocaleDateString()}{" "}
+                          - {new Date(reservation.dateFin).toLocaleDateString()}
+                        </span>
+                      </div>
                     </div>
                   </div>
+                  <span
+                    className={`px-4 py-2 rounded-full text-sm font-semibold ${statusColors[reservation.etatReservation]}`}
+                  >
+                    {reservation.etatReservation}
+                  </span>
                 </div>
-                <span
-                  className={`px-4 py-2 rounded-full text-sm font-semibold ${
-                    statusColors[reservation.etatReservation]
-                  }`}
-                >
-                  {reservation.etatReservation}
-                </span>
-              </div>
 
-              {/* Actions principales */}
-              <div className="flex flex-wrap gap-3 mt-6">
-                <button
-                  onClick={() => handleEditReservation(reservation)}
-                  className="flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-700 rounded-lg hover:bg-indigo-100 transition-all duration-200"
-                >
-                  <Edit2 className="w-4 h-4" />
-                  Modifier
-                </button>
-                <button
-                  onClick={() =>
-                    handleCancelReservation(reservation.idReservation)
-                  }
-                  className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-700 rounded-lg hover:bg-red-100 transition-all duration-200"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Annuler
-                </button>
-                {reservation.etatReservation === "CONFIRMEE" && (
+                <div className="flex flex-wrap gap-3 mt-6">
                   <button
-                    onClick={() => handleCheckIn(reservation.idReservation)}
-                    className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 rounded-lg hover:bg-green-100 transition-all duration-200"
+                    onClick={() => handleEditReservation(reservation)}
+                    className="flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-700 rounded-lg hover:bg-indigo-100"
                   >
-                    <CheckCircle className="w-4 h-4" />
-                    Check-in
+                    <Edit2 className="w-4 h-4" /> Modifier
                   </button>
-                )}
-                {reservation.etatReservation === "EN_COURS" && (
                   <button
-                    onClick={() => handleCheckOut(reservation.idReservation)}
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 transition-all duration-200"
+                    onClick={() =>
+                      handleCancelReservation(reservation.idReservation)
+                    }
+                    className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-700 rounded-lg hover:bg-red-100"
                   >
-                    <LogOut className="w-4 h-4" />
-                    Check-out
+                    <Trash2 className="w-4 h-4" /> Annuler
                   </button>
-                )}
-              </div>
-
-              {/* Services */}
-              <div className="mt-6 border-t border-gray-100 pt-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                    <Coffee className="w-4 h-4" />
-                    Services
-                  </h4>
-                  <div className="flex items-center gap-2">
-                    <select
-                      onChange={(e) =>
-                        setSelectedService(Number(e.target.value))
-                      }
-                      className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                    >
-                      <option value="">Sélectionner un service</option>
-                      {services.map((service) => (
-                        <option
-                          key={service.idService}
-                          value={service.idService}
-                        >
-                          {service.nomService} - {service.tarif}MAD
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="number"
-                      value={quantite}
-                      onChange={(e) => setQuantite(Number(e.target.value))}
-                      min="1"
-                      className="w-20 px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                      placeholder="Qté"
-                    />
+                  {reservation.etatReservation === "CONFIRMEE" && (
                     <button
-                      onClick={() => {
-                        if (!selectedService) {
-                          alert("Veuillez sélectionner un service.");
-                          return;
-                        }
-                        affecterService(
-                          reservation.idReservation,
-                          selectedService,
-                          quantite,
-                        );
-                      }}
-                      className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all duration-200 text-sm"
+                      onClick={() => handleCheckIn(reservation.idReservation)}
+                      className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 rounded-lg hover:bg-green-100"
                     >
-                      Ajouter
+                      <CheckCircle className="w-4 h-4" /> Check-in
                     </button>
-                  </div>
+                  )}
+                  {reservation.etatReservation === "EN_COURS" && (
+                    <button
+                      onClick={() => handleCheckOut(reservation.idReservation)}
+                      className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100"
+                    >
+                      <LogOut className="w-4 h-4" /> Check-out
+                    </button>
+                  )}
                 </div>
 
-                {/* Liste des services */}
-                {reservation.services && reservation.services.length > 0 ? (
-                  <div className="space-y-2">
-                    {reservation.services.map((service) => (
-                      <div
-                        key={`${service.idService}-${reservation.idReservation}`}
-                        className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
+                <div className="mt-6 border-t border-gray-100 pt-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                      <Coffee className="w-4 h-4" /> Services
+                    </h4>
+                    <div className="flex items-center gap-2">
+                      <select
+                        onChange={(e) =>
+                          setSelectedService(Number(e.target.value))
+                        }
+                        className="px-3 py-1.5 text-sm border rounded-lg"
                       >
-                        <span className="text-sm text-gray-700">
-                          {service.nomService} - {service.tarif}MAD (x
-                          {service.quantite})
-                        </span>
-                        <button
-                          onClick={() =>
-                            desaffecterService(
-                              reservation.idReservation,
-                              service.idService,
-                              service.idServiceReservation,
-                            )
-                          }
-                          className="text-red-500 hover:text-red-700 transition-all duration-200"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
+                        <option value="">Sélectionner un service</option>
+                        {services.map((s) => (
+                          <option key={s.idService} value={s.idService}>
+                            {s.nomService} - {s.tarif}MAD
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        value={quantite}
+                        onChange={(e) => setQuantite(Number(e.target.value))}
+                        min="1"
+                        className="w-20 px-3 py-1.5 text-sm border rounded-lg"
+                      />
+                      <button
+                        onClick={() =>
+                          affecterService(
+                            reservation.idReservation,
+                            selectedService,
+                            quantite,
+                          )
+                        }
+                        className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-sm"
+                      >
+                        Ajouter
+                      </button>
+                    </div>
                   </div>
-                ) : (
-                  <p className="text-sm text-gray-500 italic">
-                    Aucun service affecté
-                  </p>
-                )}
-              </div>
-
-              {/* Total et Facturation */}
-              <div className="mt-6 flex justify-between items-center border-t border-gray-100 pt-4">
-                <div className="text-lg font-semibold text-gray-800">
-                  Total: {calculateTotal(reservation)}MAD
+                  {reservation.services?.length > 0 ? (
+                    <div className="space-y-2">
+                      {reservation.services.map((s) => (
+                        <div
+                          key={s.idServiceReservation}
+                          className="flex justify-between p-2 bg-gray-50 rounded-lg"
+                        >
+                          <span className="text-sm text-gray-700">
+                            {s.nomService} - {s.tarif}MAD (x{s.quantite})
+                          </span>
+                          <button
+                            onClick={() =>
+                              desaffecterService(
+                                reservation.idReservation,
+                                s.idServiceReservation,
+                              )
+                            }
+                            className="text-red-500"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500 italic">
+                      Aucun service
+                    </p>
+                  )}
                 </div>
-                <button
-                  onClick={() => {
-                    const montantTotal = calculateTotal(reservation);
-                    handleGenerateInvoice(
-                      reservation.idReservation,
-                      reservation.idClient,
-                      montantTotal,
-                    );
-                  }}
-                  className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all duration-200"
-                >
-                  <FileText className="w-4 h-4" />
-                  Générer la Facture
-                </button>
+
+                <div className="mt-6 flex justify-between items-center border-t border-gray-100 pt-4">
+                  <div className="text-lg font-semibold text-gray-800">
+                    Total: {calculateTotal(reservation)} MAD
+                  </div>
+                  <button
+                    onClick={handleGenerateInvoice}
+                    className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg"
+                  >
+                    <FileText className="w-4 h-4" /> Générer la Facture
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Pagination */}
@@ -1208,6 +1184,19 @@ const ReservationManagement = () => {
                         })
                       }
                       className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Identité (CIN / Passeport)"
+                      value={newClient.identite}
+                      onChange={(e) =>
+                        setNewClient({
+                          ...newClient,
+                          identite: e.target.value, // 👈 AJOUTER CE CHAMP
+                        })
+                      }
+                      className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                      required
                     />
                     <button
                       onClick={handleAddClient}

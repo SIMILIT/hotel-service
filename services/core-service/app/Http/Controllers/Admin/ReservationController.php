@@ -23,10 +23,13 @@ class ReservationController extends Controller
         $this->authClient = $authClient;
     }
 
-    public function index()
+        public function index()
     {
         return response()->json(
-            Reservation::with(['chambre', 'services.service'])->orderBy('dateDebut', 'desc')->get()
+            Reservation::with(['chambre', 'services.service'])
+                ->orderBy('dateDebut', 'desc')
+                ->take(100) // 👈 On limite à 100 réservations pour éviter de surcharger le réseau
+                ->get()
         );
     }
 
@@ -36,10 +39,11 @@ class ReservationController extends Controller
         return response()->json($reservation);
     }
 
-    public function store(Request $request)
+        public function store(Request $request)
     {
         $validated = $request->validate([
             'idClient' => 'required|integer',
+            'client_email' => 'nullable|email',
             'numeroChambre' => 'required|integer|exists:chambre,numeroChambre',
             'dateDebut' => 'required|date',
             'dateFin' => 'required|date|after:dateDebut',
@@ -49,7 +53,6 @@ class ReservationController extends Controller
         try {
             $reservation = DB::transaction(function () use ($validated) {
                 Chambre::where('numeroChambre', $validated['numeroChambre'])->lockForUpdate()->firstOrFail();
-
                 $this->checkDateConflict($validated['numeroChambre'], $validated['dateDebut'], $validated['dateFin']);
 
                 return Reservation::create([
@@ -61,18 +64,27 @@ class ReservationController extends Controller
                 ]);
             });
 
-            // 👇 On récupère l'email du client via l'auth-service
+            // 👇 1. Calcul sécurisé du prix
+            $dateDebut = \Carbon\Carbon::parse($reservation->dateDebut);
+            $dateFin = \Carbon\Carbon::parse($reservation->dateFin);
+            $nights = $dateDebut->diffInDays($dateFin);
+            if ($nights == 0) $nights = 1; // Au moins 1 nuit
+            
+            $room = Chambre::find($reservation->numeroChambre);
+            $totalPrice = $room->tarif * $nights;
+
+            // 2. Récupération de l'email
             $clientEmail = $validated['client_email'] ?? null;
-             if (!$clientEmail) {
+            if (!$clientEmail) {
                 try {
                     $client = $this->authClient->getClient($reservation->idClient);
                     $clientEmail = $client['email'] ?? 'client@example.com';
                 } catch (\Exception $e) {
-                    \Log::warning("AuthService timeout, utilisation de l'email par défaut.");
                     $clientEmail = 'client@example.com';
                 }
             }
-            // 👇 On utilise $this->publisher->publish (maintenant que c'est défini dans le constructeur)
+
+            // 3. Publication RabbitMQ
             $this->publisher->publish('reservation.created', [
                 'idReservation' => $reservation->idReservation,
                 'idClient' => $reservation->idClient,
@@ -80,6 +92,7 @@ class ReservationController extends Controller
                 'dateDebut' => $reservation->dateDebut->format('Y-m-d'),
                 'dateFin' => $reservation->dateFin->format('Y-m-d'),
                 'client_email' => $clientEmail,
+                'total_price' => (float) $totalPrice, // 👈 On force le type float
             ]);
 
             return response()->json([

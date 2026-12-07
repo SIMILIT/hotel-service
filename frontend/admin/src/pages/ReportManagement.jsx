@@ -10,7 +10,7 @@ import {
   Legend,
 } from "chart.js";
 import jsPDF from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable"; // 👈 Importation corrigée
 import { Calendar, PieChart, BarChart3, FileDown, Filter } from "lucide-react";
 
 ChartJS.register(
@@ -19,7 +19,7 @@ ChartJS.register(
   BarElement,
   ArcElement,
   Tooltip,
-  Legend
+  Legend,
 );
 
 const ReportManagement = () => {
@@ -38,6 +38,8 @@ const ReportManagement = () => {
     serviceType: "",
   });
   const [isLoading, setIsLoading] = useState(true);
+
+  const API_URL = "http://127.0.0.1:8003/rapports";
 
   useEffect(() => {
     const fetchData = async () => {
@@ -59,14 +61,10 @@ const ReportManagement = () => {
 
   const fetchFinancialData = async () => {
     try {
-      const response = await fetch(
-        "http://localhost/my-react-app/backend/models/Rapport.php?action=financialData"
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
-      }
-
+      const response = await fetch(`${API_URL}/financial`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(`HTTP error: ${response.status}`);
       const data = await response.json();
       setFinancialData(data);
     } catch (error) {
@@ -77,25 +75,18 @@ const ReportManagement = () => {
 
   const fetchOccupationData = async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
-      const response = await fetch(
-        `http://localhost/my-react-app/backend/models/Rapport.php?action=occupationData&startDate=${today}&endDate=${today}`
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
-      }
-
+      const response = await fetch(`${API_URL}/occupation`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(`HTTP error: ${response.status}`);
       const data = await response.json();
-      const labels = data.map((item) => item.typeChambre);
-      const counts = data.map((item) => item.count);
 
       setOccupationData({
-        labels: labels,
+        labels: data.map((item) => item.typeChambre),
         datasets: [
           {
-            label: "Occupation (%)",
-            data: counts,
+            label: "Nombre de chambres",
+            data: data.map((item) => item.count),
             backgroundColor: ["#4CAF50", "#FF9800", "#2196F3", "#F44336"],
             borderColor: ["#388E3C", "#F57C00", "#1976D2", "#D32F2F"],
             borderWidth: 1,
@@ -110,24 +101,17 @@ const ReportManagement = () => {
 
   const fetchServiceUsageData = async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
-      const response = await fetch(
-        `http://localhost/my-react-app/backend/models/Rapport.php?action=serviceUsageData&startDate=${today}&endDate=${today}`
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
-      }
-
+      const response = await fetch(`${API_URL}/service-usage`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(`HTTP error: ${response.status}`);
       const data = await response.json();
-      const labels = data.map((item) => item.nomService);
-      const counts = data.map((item) => item.count);
 
       setServiceUsageData({
-        labels: labels,
+        labels: data.map((item) => item.nomService),
         datasets: [
           {
-            data: counts,
+            data: data.map((item) => item.count),
             backgroundColor: ["#FF6384", "#36A2EB", "#FFCE56", "#4BC0C0"],
             borderColor: ["#FF4F72", "#2699E6", "#FFC233", "#3AB0B0"],
             borderWidth: 1,
@@ -140,102 +124,37 @@ const ReportManagement = () => {
     }
   };
 
-  const fetchFilteredFinancialData = async () => {
-    try {
-      const response = await fetch(
-        `http://localhost/my-react-app/backend/models/Rapport.php?action=financialData&startDate=${filters.startDate}&endDate=${filters.endDate}`
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
-      }
-
-      return await response.json();
-    } catch (error) {
-      console.error("Error fetching filtered financial data:", error);
-      return [];
-    }
-  };
-
-  const fetchFilteredOccupationData = async () => {
-    try {
-      const response = await fetch(
-        `http://localhost/my-react-app/backend/models/Rapport.php?action=occupationData&startDate=${filters.startDate}&endDate=${filters.endDate}`
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
-      }
-
-      const data = await response.json();
-      return {
-        labels: data.map((item) => item.typeChambre),
-        datasets: [
-          {
-            label: "Occupation (%)",
-            data: data.map((item) => item.count),
-            backgroundColor: ["#4CAF50", "#FF9800", "#2196F3", "#F44336"],
-            borderColor: ["#388E3C", "#F57C00", "#1976D2", "#D32F2F"],
-            borderWidth: 1,
-          },
-        ],
-      };
-    } catch (error) {
-      console.error("Error fetching filtered occupation data:", error);
-      return { labels: [], datasets: [] };
-    }
-  };
-
-  const fetchFilteredServiceUsageData = async () => {
-    try {
-      const response = await fetch(
-        `http://localhost/my-react-app/backend/models/Rapport.php?action=serviceUsageData&startDate=${filters.startDate}&endDate=${filters.endDate}&serviceType=${filters.serviceType}`
-      );
-
-      if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
-      }
-
-      const data = await response.json();
-      return {
-        labels: data.map((item) => item.nomService),
-        datasets: [
-          {
-            data: data.map((item) => item.count),
-            backgroundColor: ["#FF6384", "#36A2EB", "#FFCE56", "#4BC0C0"],
-            borderColor: ["#FF4F72", "#2699E6", "#FFC233", "#3AB0B0"],
-            borderWidth: 1,
-          },
-        ],
-      };
-    } catch (error) {
-      console.error("Error fetching filtered service usage data:", error);
-      return { labels: [], datasets: [] };
-    }
-  };
-
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
     setFilters({ ...filters, [name]: value });
   };
 
+  // 👇 On génère le PDF directement avec les données déjà affichées (ultra rapide)
   const handleGenerateReport = async () => {
     try {
       setIsLoading(true);
-      const [
-        filteredFinancialData,
-        filteredOccupationData,
-        filteredServiceUsageData,
-      ] = await Promise.all([
-        fetchFilteredFinancialData(),
-        fetchFilteredOccupationData(),
-        fetchFilteredServiceUsageData(),
-      ]);
 
+      // On construit l'URL avec les filtres de date
+      let url = `${API_URL}/financial`;
+      const params = [];
+      if (filters.startDate) params.push(`start_date=${filters.startDate}`);
+      if (filters.endDate) params.push(`end_date=${filters.endDate}`);
+      if (params.length > 0) url += `?${params.join("&")}`;
+
+      // On récupère les données filtrées depuis le backend
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+      });
+      const filteredFinancialData = await response.json();
+
+      // Pour l'occupation et les services, on utilise les données déjà chargées
+      // (car le Core-Service ne permet pas de filtrer par date facilement)
       generatePDF(
         filteredFinancialData,
-        filteredOccupationData,
-        filteredServiceUsageData
+        occupationData,
+        serviceUsageData,
+        filters.startDate,
+        filters.endDate,
       );
     } catch (error) {
       console.error("Error generating report:", error);
@@ -244,131 +163,85 @@ const ReportManagement = () => {
     }
   };
 
-  const generatePDF = (
-    filteredFinancialData,
-    filteredOccupationData,
-    filteredServiceUsageData
-  ) => {
+  const generatePDF = (fData, oData, sData, startDate, endDate) => {
     const pdf = new jsPDF("p", "mm", "a4");
 
-    // Title and Header
+    // Titre
     pdf.setFontSize(20);
     pdf.setTextColor(33, 33, 33);
     pdf.text("Rapport Analytique Hôtelier", 20, 20);
 
-    // Date Range
     pdf.setFontSize(12);
     pdf.setTextColor(97, 97, 97);
-    pdf.text(`Période du ${filters.startDate} au ${filters.endDate}`, 20, 30);
+    const dateStr =
+      startDate && endDate
+        ? `Du ${startDate} au ${endDate}`
+        : `Généré le ${new Date().toLocaleDateString()}`;
+    pdf.text(dateStr, 20, 30);
 
-    // Financial Data Table
+    // 1. Tableau Financier
     pdf.setFontSize(16);
     pdf.setTextColor(33, 33, 33);
     pdf.text("Données Financières", 20, 45);
 
-    const financialTableData = filteredFinancialData.map((item) => [
+    const financialTableData = fData.map((item) => [
       item.mois,
-      `${item.revenus}€`,
-      `${item.depenses}€`,
-      `${item.rentabilite}€`,
+      `${item.revenus} DH`,
+      `${item.depenses} DH`,
+      `${item.rentabilite} DH`,
     ]);
 
-    pdf.autoTable({
+    autoTable(pdf, {
       startY: 50,
       head: [["Mois", "Revenus", "Dépenses", "Rentabilité"]],
-      body: financialTableData,
+      body:
+        financialTableData.length > 0
+          ? financialTableData
+          : [["Aucune donnée", "-", "-", "-"]],
       theme: "grid",
-      headStyles: {
-        fillColor: [63, 81, 181],
-        textColor: 255,
-        fontSize: 12,
-      },
-      styles: {
-        fontSize: 10,
-        cellPadding: 5,
-      },
-      alternateRowStyles: {
-        fillColor: [245, 245, 245],
-      },
+      headStyles: { fillColor: [63, 81, 181], textColor: 255, fontSize: 12 },
+      styles: { fontSize: 10, cellPadding: 5 },
     });
 
-    // Occupation Data
+    let currentY = pdf.lastAutoTable.finalY + 20;
+
+    // 2. Tableau Occupation
     pdf.setFontSize(16);
-    pdf.text("Occupation des Chambres", 20, pdf.autoTable.previous.finalY + 20);
+    pdf.text("Occupation des Chambres", 20, currentY);
 
-    const occupationTableData = filteredOccupationData.labels.map(
-      (label, index) => [
-        label,
-        `${filteredOccupationData.datasets[0].data[index]}%`,
-      ]
-    );
+    const occTableData = oData.labels.map((label, index) => [
+      label,
+      `${oData.datasets[0].data[index]} chambres`,
+    ]);
 
-    pdf.autoTable({
-      startY: pdf.autoTable.previous.finalY + 25,
-      head: [["Type de Chambre", "Taux d'Occupation"]],
-      body: occupationTableData,
+    autoTable(pdf, {
+      startY: currentY + 5,
+      head: [["Type de Chambre", "Nombre"]],
+      body: occTableData.length > 0 ? occTableData : [["Aucune donnée", "-"]],
       theme: "grid",
-      headStyles: {
-        fillColor: [63, 81, 181],
-        textColor: 255,
-        fontSize: 12,
-      },
-      styles: {
-        fontSize: 10,
-        cellPadding: 5,
-      },
-      alternateRowStyles: {
-        fillColor: [245, 245, 245],
-      },
+      headStyles: { fillColor: [63, 81, 181], textColor: 255, fontSize: 12 },
+      styles: { fontSize: 10, cellPadding: 5 },
     });
 
-    // Service Usage Data
+    currentY = pdf.lastAutoTable.finalY + 20;
+
+    // 3. Tableau Services
     pdf.setFontSize(16);
-    pdf.text(
-      "Utilisation des Services",
-      20,
-      pdf.autoTable.previous.finalY + 20
-    );
+    pdf.text("Utilisation des Services", 20, currentY);
 
-    const serviceUsageTableData = filteredServiceUsageData.labels.map(
-      (label, index) => [
-        label,
-        `${filteredServiceUsageData.datasets[0].data[index]}%`,
-      ]
-    );
+    const servTableData = sData.labels.map((label, index) => [
+      label,
+      `${sData.datasets[0].data[index]} utilisation(s)`,
+    ]);
 
-    pdf.autoTable({
-      startY: pdf.autoTable.previous.finalY + 25,
-      head: [["Service", "Taux d'Utilisation"]],
-      body: serviceUsageTableData,
+    autoTable(pdf, {
+      startY: currentY + 5,
+      head: [["Service", "Popularité"]],
+      body: servTableData.length > 0 ? servTableData : [["Aucune donnée", "-"]],
       theme: "grid",
-      headStyles: {
-        fillColor: [63, 81, 181],
-        textColor: 255,
-        fontSize: 12,
-      },
-      styles: {
-        fontSize: 10,
-        cellPadding: 5,
-      },
-      alternateRowStyles: {
-        fillColor: [245, 245, 245],
-      },
+      headStyles: { fillColor: [63, 81, 181], textColor: 255, fontSize: 12 },
+      styles: { fontSize: 10, cellPadding: 5 },
     });
-
-    // Footer
-    const pageCount = pdf.internal.getNumberOfPages();
-    pdf.setFontSize(10);
-    pdf.setTextColor(128, 128, 128);
-    for (let i = 1; i <= pageCount; i++) {
-      pdf.setPage(i);
-      pdf.text(
-        `Page ${i} sur ${pageCount}`,
-        pdf.internal.pageSize.width / 2,
-        pdf.internal.pageSize.height - 10,
-        { align: "center" }
-      );
-    }
 
     pdf.save("rapport_hotel.pdf");
   };
@@ -411,7 +284,7 @@ const ReportManagement = () => {
                   name="startDate"
                   value={filters.startDate}
                   onChange={handleFilterChange}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full pl-10 pr-4 py-2 border rounded-lg"
                 />
               </div>
             </div>
@@ -426,7 +299,7 @@ const ReportManagement = () => {
                   name="endDate"
                   value={filters.endDate}
                   onChange={handleFilterChange}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full pl-10 pr-4 py-2 border rounded-lg"
                 />
               </div>
             </div>
@@ -438,7 +311,7 @@ const ReportManagement = () => {
                 name="serviceType"
                 value={filters.serviceType}
                 onChange={handleFilterChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-4 py-2 border rounded-lg"
               >
                 <option value="">Tous les services</option>
                 <option value="spa">Spa</option>
@@ -465,19 +338,19 @@ const ReportManagement = () => {
                 </h2>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full text-left">
                   <thead>
                     <tr className="bg-gray-50">
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Mois
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Revenus
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Dépenses
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Rentabilité
                       </th>
                     </tr>
@@ -522,11 +395,7 @@ const ReportManagement = () => {
                     options={{
                       responsive: true,
                       maintainAspectRatio: false,
-                      plugins: {
-                        legend: {
-                          position: "bottom",
-                        },
-                      },
+                      plugins: { legend: { position: "bottom" } },
                     }}
                   />
                 </div>
@@ -544,11 +413,7 @@ const ReportManagement = () => {
                     options={{
                       responsive: true,
                       maintainAspectRatio: false,
-                      plugins: {
-                        legend: {
-                          position: "bottom",
-                        },
-                      },
+                      plugins: { legend: { position: "bottom" } },
                     }}
                   />
                 </div>

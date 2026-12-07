@@ -46,16 +46,14 @@ const Facturation = () => {
     setNotification({ show: true, message, type });
     setTimeout(
       () => setNotification({ show: false, message: "", type: "" }),
-      3000
+      3000,
     );
   };
 
   const fetchFactures = async () => {
     setLoading(true);
     try {
-      const res = await fetch(
-        "http://localhost/my-react-app/backend/models/facturation.php"
-      );
+      const res = await fetch("http://127.0.0.1:8003/factures/");
       const data = await res.json();
       const facturesData = Array.isArray(data) ? data : [];
       setFactures(facturesData);
@@ -82,7 +80,7 @@ const Facturation = () => {
         (facture) =>
           facture.client_nom_complet.toLowerCase().includes(searchLower) ||
           facture.client_email.toLowerCase().includes(searchLower) ||
-          facture.id.toString().includes(searchLower)
+          facture.id.toString().includes(searchLower),
       );
     }
 
@@ -94,12 +92,12 @@ const Facturation = () => {
     // Date range filter
     if (filters.dateStart) {
       result = result.filter(
-        (facture) => new Date(facture.dateDebut) >= new Date(filters.dateStart)
+        (facture) => new Date(facture.dateDebut) >= new Date(filters.dateStart),
       );
     }
     if (filters.dateEnd) {
       result = result.filter(
-        (facture) => new Date(facture.dateFin) <= new Date(filters.dateEnd)
+        (facture) => new Date(facture.dateFin) <= new Date(filters.dateEnd),
       );
     }
 
@@ -112,10 +110,9 @@ const Facturation = () => {
       return;
 
     try {
-      const response = await fetch(
-        `http://localhost/my-react-app/backend/models/facturation.php?id=${id}`,
-        { method: "DELETE" }
-      );
+      const response = await fetch(`http://127.0.0.1:8003/factures/${id}`, {
+        method: "DELETE",
+      });
       const result = await response.json();
 
       if (response.ok) {
@@ -124,7 +121,7 @@ const Facturation = () => {
       } else {
         showNotification(
           result.error || "Erreur lors de la suppression",
-          "error"
+          "error",
         );
       }
     } catch (error) {
@@ -132,35 +129,35 @@ const Facturation = () => {
     }
   };
 
-  const handlePaiement = async () => {
-    try {
-      const response = await fetch(
-        "http://localhost/my-react-app/backend/models/paiement.php",
-        {
+    const handlePaiement = async () => {
+      try {
+        const response = await fetch("http://127.0.0.1:8003/paiements/", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
           body: JSON.stringify({
             id_facture: idFacture,
-            montant: montant,
+            montant: parseFloat(montant),
             methode: methode,
+            statut: "Réussi", // 👈 AJOUTER CETTE LIGNE
           }),
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+          showNotification("Paiement effectué avec succès !");
+          setIdFacture(null);
+          fetchFactures(); // On recharge pour voir le statut mis à jour
+        } else {
+          showNotification(result.detail || "Erreur lors du paiement", "error");
         }
-      );
-
-      const result = await response.json();
-      showNotification(
-        result.message || result.error,
-        response.ok ? "success" : "error"
-      );
-
-      if (response.ok) {
-        setIdFacture(null);
-        fetchFactures();
+      } catch (error) {
+        showNotification("Erreur réseau lors du paiement", "error");
       }
-    } catch (error) {
-      showNotification("Erreur lors du paiement", "error");
-    }
-  };
+    };
 
   const handleGenererFacturePDF = (facture) => {
     const doc = new jsPDF();
@@ -207,12 +204,12 @@ const Facturation = () => {
     doc.text(
       "Merci pour votre séjour chez nous !",
       14,
-      doc.lastAutoTable.finalY + 30
+      doc.lastAutoTable.finalY + 30,
     );
     doc.text(
       "Pour toute question, veuillez nous contacter.",
       14,
-      doc.lastAutoTable.finalY + 35
+      doc.lastAutoTable.finalY + 35,
     );
 
     doc.save(`facture_${facture.id}.pdf`);
@@ -234,7 +231,7 @@ const Facturation = () => {
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
   const currentItems = filteredFactures.slice(
     indexOfFirstItem,
-    indexOfLastItem
+    indexOfLastItem,
   );
   const totalPages = Math.ceil(filteredFactures.length / itemsPerPage);
 
@@ -424,7 +421,7 @@ const Facturation = () => {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
                         className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusBadgeClass(
-                          facture.statut
+                          facture.statut,
                         )}`}
                       >
                         {facture.statut}
@@ -524,7 +521,7 @@ const Facturation = () => {
                     (num) =>
                       num === 1 ||
                       num === totalPages ||
-                      (num >= currentPage - 1 && num <= currentPage + 1)
+                      (num >= currentPage - 1 && num <= currentPage + 1),
                   )
                   .map((number, index, array) => (
                     <React.Fragment key={number}>

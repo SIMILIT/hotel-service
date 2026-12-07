@@ -108,18 +108,31 @@ class PublicReservationController extends Controller
 
                 // 3. Ajouter les services s'il y en a
                 if (!empty($validated['services'])) {
-                    foreach ($validated['services'] as $srv) {
-                        $serviceModel = \App\Models\Service::findOrFail($srv['idService']);
-                        $newReservation->services()->create([
-                            'idService' => $srv['idService'],
-                            'quantite' => $srv['quantite'],
-                            'montantTotal' => $serviceModel->tarif * $srv['quantite'],
-                        ]);
-                    }
+                foreach ($validated['services'] as $srv) {
+                    $serviceModel = \App\Models\Service::findOrFail($srv['idService']);
+                    $newReservation->services()->create([
+                        'idService' => $srv['idService'],
+                        'quantite' => $srv['quantite'],
+                        'montantTotal' => $serviceModel->tarif * $srv['quantite'],
+                    ]);
                 }
+            }
 
                 return $newReservation;
             });
+
+
+            $dateDebut = \Carbon\Carbon::parse($reservation->dateDebut);
+            $dateFin = \Carbon\Carbon::parse($reservation->dateFin);
+            $nights = $dateDebut->diffInDays($dateFin);
+            if ($nights <= 0) $nights = 1; // Sécurité au moins 1 nuit
+
+            $room = Chambre::find($reservation->numeroChambre);
+            $totalPrice = $room->tarif * $nights;
+
+            // Ajouter le prix des services
+            $servicesTotal = \App\Models\ServiceReservation::where('idReservation', $reservation->idReservation)->sum('montantTotal');
+            $totalPrice += $servicesTotal;
             
             // 4. Publier l'événement pour le service de facturation
                                    // 4. Publier l'événement pour le service de facturation et de notification
@@ -131,6 +144,7 @@ class PublicReservationController extends Controller
                 'dateFin' => $reservation->dateFin->format('Y-m-d'),
                 // 👇 AJOUTER CETTE LIGNE
                 'client_email' => $client['email'] ?? $validated['customerInfo']['email'],
+                'total_price' => $totalPrice,
             ]);
             return response()->json([
                 'message' => 'Réservation effectuée avec succès',

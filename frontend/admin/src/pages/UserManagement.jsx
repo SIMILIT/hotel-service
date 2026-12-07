@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 
-const API_URL = "http://localhost/my-react-app/backend/models/utilisateur.php";
+// 👇 Nouvelle URL du microservice Auth
+const API_URL = "http://127.0.0.1:8001/api/utilisateurs";
 
 const UserManagement = () => {
   const [users, setUsers] = useState([]);
@@ -28,6 +29,17 @@ const UserManagement = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // 👇 Fonction utilitaire pour récupérer le Token à chaque requête
+  const getAuthConfig = () => {
+    const token = localStorage.getItem("token");
+    return {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+    };
+  };
+
   useEffect(() => {
     fetchUsers();
   }, []);
@@ -35,7 +47,8 @@ const UserManagement = () => {
   const fetchUsers = async () => {
     try {
       setIsLoading(true);
-      const response = await axios.get(API_URL);
+      // 👇 Ajout de la config d'authentification
+      const response = await axios.get(API_URL, getAuthConfig());
       setUsers(response.data);
     } catch (error) {
       toast.error("Erreur lors du chargement des utilisateurs");
@@ -54,19 +67,45 @@ const UserManagement = () => {
     e.preventDefault();
     try {
       setIsSubmitting(true);
+      const config = getAuthConfig();
+
       if (isEditing) {
-        await axios.put(API_URL, form);
+        // 👇 Modification : L'ID va dans l'URL, pas dans le body
+        const payload = {
+          nomUtilisateur: form.nomUtilisateur,
+          role: form.role,
+        };
+        // On n'envoie le mot de passe que s'il a été saisi
+        if (form.motDePasse) payload.motDePasse = form.motDePasse;
+
+        await axios.put(`${API_URL}/${form.idUtilisateur}`, payload, config);
         toast.success("Utilisateur modifié avec succès");
       } else {
-        await axios.post(API_URL, form);
+        // 👇 Création
+        const payload = {
+          nomUtilisateur: form.nomUtilisateur,
+          role: form.role,
+          motDePasse: form.motDePasse,
+        };
+        await axios.post(API_URL, payload, config);
         toast.success("Utilisateur ajouté avec succès");
       }
       resetForm();
       fetchUsers();
     } catch (error) {
-      toast.error(
-        isEditing ? "Erreur lors de la modification" : "Erreur lors de l'ajout"
-      );
+      // 👇 Gestion des erreurs de validation de Laravel (ex: nom d'utilisateur déjà pris)
+      if (error.response?.status === 422) {
+        const errorMessages = Object.values(error.response.data.errors || {})
+          .flat()
+          .join(", ");
+        toast.error(errorMessages || "Erreur de validation");
+      } else {
+        toast.error(
+          isEditing
+            ? "Erreur lors de la modification"
+            : "Erreur lors de l'ajout",
+        );
+      }
       console.error("Error submitting form:", error);
     } finally {
       setIsSubmitting(false);
@@ -81,18 +120,24 @@ const UserManagement = () => {
   const handleDelete = async (idUtilisateur, nomUtilisateur) => {
     if (
       !window.confirm(
-        `Êtes-vous sûr de vouloir supprimer l'utilisateur "${nomUtilisateur}" ?`
+        `Êtes-vous sûr de vouloir supprimer l'utilisateur "${nomUtilisateur}" ?`,
       )
     ) {
       return;
     }
 
     try {
-      await axios.delete(API_URL, { data: { idUtilisateur } });
+      // 👇 Suppression : L'ID va dans l'URL, pas besoin de "data: {...}"
+      await axios.delete(`${API_URL}/${idUtilisateur}`, getAuthConfig());
       toast.success("Utilisateur supprimé avec succès");
       fetchUsers();
     } catch (error) {
-      toast.error("Erreur lors de la suppression");
+      // 👇 Gestion de l'erreur si on essaie de supprimer son propre compte
+      if (error.response?.status === 422) {
+        toast.error(error.response.data.error);
+      } else {
+        toast.error("Erreur lors de la suppression");
+      }
       console.error("Error deleting user:", error);
     }
   };
@@ -177,7 +222,7 @@ const UserManagement = () => {
                             </h3>
                             <span
                               className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getRoleColor(
-                                user.role
+                                user.role,
                               )}`}
                             >
                               {user.role}
@@ -195,7 +240,7 @@ const UserManagement = () => {
                             onClick={() =>
                               handleDelete(
                                 user.idUtilisateur,
-                                user.nomUtilisateur
+                                user.nomUtilisateur,
                               )
                             }
                             className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
@@ -284,6 +329,7 @@ const UserManagement = () => {
                         ? "Nouveau mot de passe (optionnel)"
                         : "Entrez le mot de passe"
                     }
+                    minLength={6}
                   />
                 </div>
 

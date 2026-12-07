@@ -1,17 +1,22 @@
-import { useState, useEffect } from 'react';
-import { Calendar, CreditCard, DollarSign, FileText, Search, RefreshCw } from 'lucide-react';
+import { useState, useEffect } from "react";
+import {
+  Calendar,
+  CreditCard,
+  DollarSign,
+  FileText,
+  Search,
+  RefreshCw,
+} from "lucide-react";
 
 function App() {
   const [paiements, setPaiements] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState("");
 
   const fetchPaiements = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch(
-        "http://localhost/my-react-app/backend/models/paiement.php"
-      );
+      const response = await fetch("http://127.0.0.1:8003/paiements/");
       const data = await response.json();
       setPaiements(Array.isArray(data) ? data : []);
     } catch (error) {
@@ -26,16 +31,17 @@ function App() {
     fetchPaiements();
   }, []);
 
-  const filteredPaiements = paiements.filter(paiement => 
-    paiement.client_nom.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    paiement.methode.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredPaiements = paiements.filter(
+    (paiement) =>
+      paiement.client_nom.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      paiement.methode.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric'
+    return new Date(dateString).toLocaleDateString("fr-FR", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
     });
   };
 
@@ -94,14 +100,19 @@ function App() {
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {filteredPaiements.map((paiement) => (
-                    <tr key={paiement.id} className="hover:bg-gray-50 transition-colors">
+                    <tr
+                      key={paiement.id}
+                      className="hover:bg-gray-50 transition-colors"
+                    >
                       <td className="px-6 py-4 text-sm text-gray-600">
                         #{paiement.id}
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
                           <FileText className="h-4 w-4 text-gray-400" />
-                          <span className="text-sm">#{paiement.id_facture}</span>
+                          <span className="text-sm">
+                            #{paiement.id_facture}
+                          </span>
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -126,7 +137,9 @@ function App() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
                           <Calendar className="h-4 w-4 text-gray-400" />
-                          <span className="text-sm">{formatDate(paiement.date_paiement)}</span>
+                          <span className="text-sm">
+                            {formatDate(paiement.date_paiement)}
+                          </span>
                         </div>
                       </td>
                     </tr>
@@ -143,7 +156,9 @@ function App() {
                 Aucun paiement trouvé
               </h3>
               <p className="text-gray-600">
-                {searchTerm ? "Aucun résultat ne correspond à votre recherche" : "Aucun paiement n'a été effectué pour le moment"}
+                {searchTerm
+                  ? "Aucun résultat ne correspond à votre recherche"
+                  : "Aucun paiement n'a été effectué pour le moment"}
               </p>
             </div>
           )}
