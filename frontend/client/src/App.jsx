@@ -10,10 +10,12 @@ import Profile from "./pages/Profile";
 import ReservationDetails from "./pages/ReservationDetails";
 import Payment from "./pages/Payment";
 import Invoice from "./pages/Invoice";
+import { Toaster } from "react-hot-toast";
 
 function App() {
   return (
     <Router>
+      <Toaster position="top-center" />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/rooms" element={<Rooms />} />

@@ -92,6 +92,8 @@ class PublicReservationController extends Controller
             $reservation = DB::transaction(function () use ($validated, $client) {
                 Chambre::where('numeroChambre', $validated['numeroChambre'])->lockForUpdate()->firstOrFail();
 
+                sleep(3);
+
                 $conflit = Reservation::where('numeroChambre', $validated['numeroChambre'])
                     ->whereIn('etatReservation', ['EN_ATTENTE', 'CONFIRMEE', 'EN_COURS'])
                     ->where(function ($q) use ($validated) {

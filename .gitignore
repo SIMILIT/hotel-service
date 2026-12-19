@@ -1,8 +1,6 @@
 vendor/
 node_modules/
 .env
-*.sql
-!legacy-db/*.sql
 __pycache__/
 
 # Python Virtual Environments

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import toast, { Toaster } from "react-hot-toast";
 import {
   FiCreditCard,
   FiDollarSign,
@@ -49,7 +50,6 @@ const Payment = () => {
     setError("");
 
     try {
-      // 1. On prépare les données de réservation
       const apiPayload = {
         numeroChambre: reservationData.room.id,
         dateDebut: reservationData.checkInDate,
@@ -67,7 +67,6 @@ const Payment = () => {
         })),
       };
 
-      // 🚀 2. On crée la réservation dans le Core-Service
       const response = await fetch(
         "http://127.0.0.1:8002/api/public/reservations",
         {
@@ -80,23 +79,54 @@ const Payment = () => {
         },
       );
 
+      // 👇 GESTION SPÉCIFIQUE DE L'ERREUR 409 (DOUBLE RÉSERVATION)
+      if (response.status === 409) {
+        toast.error(
+          "Désolé, cette chambre vient d'être réservée par un autre client. Redirection vers la recherche...",
+          {
+            duration: 4000, // Le message reste 4 secondes
+            position: "top-center",
+            style: {
+              background: "#FEE2E2", // Fond rouge très clair
+              color: "#991B1B", // Texte rouge foncé
+              border: "1px solid #F87171",
+              fontWeight: "500",
+              borderRadius: "10px",
+              padding: "16px",
+              maxWidth: "500px",
+            },
+            icon: "🚫",
+          },
+        );
+
+        // On nettoie les données de la réservation en cours
+        sessionStorage.removeItem("reservationData");
+        sessionStorage.removeItem("completeReservationData");
+
+        // On redirige vers la page de recherche
+        setTimeout(() => {
+          navigate("/reservation");
+        }, 5500);
+
+        return;
+      }
+
       const result = await response.json();
 
+      // Gestion des autres erreurs (500, 422, etc.)
       if (!response.ok) {
         throw new Error(
           result.error || result.message || "Erreur lors de la réservation",
         );
       }
 
+      // ... (Suite du code pour le paiement par carte et le succès) ...
+
       const newReservationId = result.reservation.idReservation;
       sessionStorage.setItem("bookingId", newReservationId);
 
-      // 🚀 3. SI C'EST UN PAIEMENT PAR CARTE, ON DÉCLENCHE LE PAIEMENT
       if (paymentMethod === "carte") {
-        // On attend 1.5s que RabbitMQ génère la facture
         await new Promise((resolve) => setTimeout(resolve, 1500));
-
-        // On cherche la facture associée à cette réservation
         const facturesRes = await fetch("http://127.0.0.1:8003/factures/", {
           headers: { Accept: "application/json" },
         });
@@ -106,7 +136,6 @@ const Payment = () => {
         );
 
         if (myFacture) {
-          // On paie la facture avec le Billing-Service
           await fetch("http://127.0.0.1:8003/paiements/", {
             method: "POST",
             headers: {
@@ -117,12 +146,11 @@ const Payment = () => {
               id_facture: myFacture.id,
               montant: myFacture.montant_total,
               methode: "Carte",
-              statut: "Réussi", // 👈 Cela va passer la facture en "Payée"
+              statut: "Réussi",
             }),
           });
         }
       }
-      // Si c'est "cash", on ne fait rien, la facture restera "En attente"
 
       setSuccess(true);
       setTimeout(() => {
@@ -150,6 +178,7 @@ const Payment = () => {
 
   return (
     <div className="bg-gray-50 min-h-screen py-12">
+      <Toaster position="top-center" />
       <div className="container mx-auto px-4">
         <h1 className="text-3xl font-bold text-center mb-8">Paiement</h1>
 
