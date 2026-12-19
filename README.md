@@ -13,13 +13,11 @@ plusieurs microservices **Laravel** connectés à **MySQL**, orchestrés avec
 ```
 hotel-service/
 ├── frontend/                      # Application React (Vite)
-├── services/
-│   ├── auth-service/              # API Laravel — authentification
-│   ├── billing-service/           # API Laravel — facturation
-│   ├── core-service/              # API Laravel — cœur métier
-│   └── notification-service/      # API Laravel — notifications
+├── services/                      # Microservices Laravel
 ├── monitoring/                    # Supervision
 ├── legacy-db/                     # Base legacy
+├── docs/                          # Rapport du projet et présentation (PDF)
+├── tests/                         # Scripts de test et résultats
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
